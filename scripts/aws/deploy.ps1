@@ -1,4 +1,5 @@
-# Builds the API into one file and puts it on the AWS host. Run from the repository root:
+# Builds the API into one file and puts it on the AWS host, together with the two scripts the
+# host runs itself (dns-watch.sh, web-release.sh). Run from anywhere:
 #   pwsh scripts/aws/deploy.ps1
 # The host address is in scripts/aws/host.txt; the SSH key is ~/.ssh/tab-api.pem.
 # Secrets travel only inside the SSH copy of .env and are never printed.
@@ -22,7 +23,11 @@ try {
   [IO.File]::WriteAllText($tmp, (($lines -join "`n") + "`n"))
   try {
     & scp @ssh dist/server.mjs "ec2-user@${ip}:/opt/tab/server.mjs"
+    if ($LASTEXITCODE -ne 0) { throw 'could not copy the app to the host' }
     & scp @ssh $tmp "ec2-user@${ip}:/opt/tab/.env"
+    & scp @ssh scripts/aws/dns-watch.sh scripts/aws/web-release.sh "ec2-user@${ip}:/tmp/"
   } finally { Remove-Item $tmp -Force -ErrorAction SilentlyContinue }
-  & ssh @ssh "ec2-user@$ip" 'chmod 600 /opt/tab/.env && sudo /usr/bin/systemctl restart tab && for i in 1 2 3 4 5 6 7 8 9 10; do curl -sf localhost:8787/api/health && break; sleep 1; done; echo'
+  # Host scripts are replaced only when they changed; a changed dns-watch.sh restarts its unit,
+  # which rewrites Caddy's configuration and reloads it without dropping connections.
+  & ssh @ssh "ec2-user@$ip" 'chmod 600 /opt/tab/.env; for f in dns-watch.sh web-release.sh; do sed -i "s/\r$//" /tmp/$f; if ! cmp -s /tmp/$f /opt/tab/$f; then sudo install -m 755 /tmp/$f /opt/tab/$f; echo "updated $f"; if [ $f = dns-watch.sh ]; then sudo systemctl restart tab-dns; fi; fi; done; sudo /usr/bin/systemctl restart tab && for i in 1 2 3 4 5 6 7 8 9 10; do curl -sf localhost:8787/api/health && break; sleep 1; done; echo'
 } finally { Pop-Location }

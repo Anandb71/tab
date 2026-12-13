@@ -4,7 +4,7 @@
 
 Tab lets an AI company sell work by the fraction of a cent to customers abroad, with a spending limit the customer sets and a decision made *before* the work starts. It runs on Stripe Billing, with no second billing system.
 
-Live API: **https://api.solistair.cv** (hosted on AWS in Mumbai) · Built at Make it Count · Bengaluru (Stripe × The Product Folks), 13 December 2026.
+Live site: **https://solistair.cv**, where the product is shown under the name **Solistair** (also at https://web.3-6-128-144.sslip.io, which works even while the domain's DNS record is being set up) · API: **https://api.solistair.cv** · both on one AWS server in Mumbai · Built at Make it Count · Bengaluru (Stripe × The Product Folks), 13 December 2026.
 
 ## The problem: payment is not permission
 

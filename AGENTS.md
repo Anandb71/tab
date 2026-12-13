@@ -7,7 +7,7 @@ Tab lets an AI company sell work by the fraction of a cent to customers abroad, 
 - Live API: **https://api.solistair.cv** (AWS EC2 in Mumbai behind Caddy, Upstash Redis, Stripe sandbox, webhook registered). The same server also answers at `https://3-6-128-144.sslip.io`, which works even before the domain's DNS record resolves.
 - Hosting is AWS only, through the CLI profile `arbor`, region `ap-south-1`. Not Vercel.
 - Frontend: built by the teammate in `web/`. The backend owner does not touch frontend files or decide how anything looks. The contract is [docs/FRONTEND.md](docs/FRONTEND.md).
-- Live site: **https://solistair.cv**, served by the same AWS host (`https://web.3-6-128-144.sslip.io` is the same build and works without the domain). Whatever is in `web/` on `main` is built and put there by `scripts/aws/web-watch.ps1` while that script is running on the backend owner's laptop; nothing under `web/` is changed. Each site address calls the API under `/api` on its own origin.
+- Live site: **https://solistair.cv**, served by the same AWS host, under the product name Solistair. `https://web.3-6-128-144.sslip.io` is the same build and works without the domain: use it whenever the domain's root DNS record is missing or wrong (the host adds `solistair.cv` by itself once that record points at it). Whatever is in `web/` on `main` is built and put there by `scripts/aws/web-watch.ps1` while that script is running on the backend owner's laptop; nothing under `web/` is changed. Each site address calls the API under `/api` on its own origin.
 - Form answers, demo script and judge questions: [docs/SUBMISSION.md](docs/SUBMISSION.md).
 
 ## The event (hard constraints)
