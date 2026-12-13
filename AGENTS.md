@@ -1,36 +1,49 @@
-# AGENTS.md
-
-Shared brief for every AI agent and human working in this repo. Keep it short. Update it when a decision changes.
+# Tab: brief for anyone (human or agent) working in this repo
 
 ## What this is
 
-**Tab: authorization for usage-based billing.** A customer or their AI agent opens a tab with a spending limit. Usage is metered in sub-cent increments against a hold on prepaid credits. At the limit the task pauses until the customer approves more or tops up in their local currency. On close only the amount used is charged and the rest is released.
+Tab lets an AI company sell work by the fraction of a cent to customers abroad, with a spending limit the customer sets and a decision made before the work starts. One line: **Don't give your agent a credit card. Open it a tab.** It is a product, not a feature: describe it that way.
 
-One line: "Don't give your agent a credit card. Open it a tab."
+- Live API: **https://tab-api.vercel.app** (Vercel project `tab-api`, Upstash Redis, Stripe sandbox, webhook registered).
+- Frontend: built by the teammate. The backend owner does not touch frontend files or decide how anything looks. The contract is [docs/FRONTEND.md](docs/FRONTEND.md).
+- Form answers, demo script and judge questions: [docs/SUBMISSION.md](docs/SUBMISSION.md).
 
 ## The event (hard constraints)
 
-- Make it Count · Bengaluru (Stripe × The Product Folks), Sunday 13 December 2026. Team of 2.
-- **Submission form closes 2:00 PM IST**: https://forms.gle/rwEJDsxkFMenJHqg6. Top 6 teams demo live at 2:45 PM.
-- The form requires: project name, track(s) (multi-select), "Describe your project" (what it does and who it's for), **a live, deployed product URL**, and "How did you use Stripe?" (which products and APIs, and where they fit in the flow). Demo video is optional, max 2 minutes.
-- Mentors (product managers) and the Stripe team shortlist from the form, so the written answers decide who gets to demo.
-- The Stripe sandbox is an **India account** (country IN, default currency INR): non-INR charges fall under Stripe India's export rules.
-- Tracks: Usage-Based, Cross-Border, Micro-Transactions.
-- Judged on: depth of Stripe usage, working demo, originality, real-world applicability, cross-border focus.
-- Rules that can disqualify:
-  - Billing must run on **Stripe Billing**. No other billing infrastructure, so no Metronome.
-  - Stripe **sandbox / test mode only**, test cards, synthetic data.
-  - Built today. No secrets in the repo, the submission or the demo.
+- Make it Count · Bengaluru, Sunday 13 Dec 2026. Team of 2.
+- **Submission form closes 2:00 PM IST**: https://forms.gle/rwEJDsxkFMenJHqg6. It needs a live deployed product URL and "How did you use Stripe?". Top 6 demo at 2:45 PM.
+- Criteria: depth of Stripe usage, working demo, originality, real-world use, cross-border focus.
+- Rules that disqualify: billing must use Stripe Billing (no Metronome or other billing system); sandbox and test cards only; built today; no secrets in the repo, the form, screenshots or the demo; buyers must be outside India. Never say "escrow" or "wallet".
+
+## Decisions made (do not reopen without a reason)
+
+- **Core idea:** payment is not permission. A tab is a hold on prepaid credit; every round of work reserves its full cost before it starts; a round that does not fit is cut off (402) before spending anything; the buyer approves a higher limit with no new payment.
+- **Vocabulary:** pack, tab, limit, round, pour, last call, cut off, another round, close out, the check. Use these words in the API, the UI and the pitch.
+- **Demo seller:** Lipi, a Bengaluru studio localizing product listings at half a US cent per listing. Buyers in Austin (USD), London (GBP), Singapore (SGD). Defaults: pack 1,000 listings, limit 600, rounds of 400.
+- **Stripe mapping:** pack = Checkout payment, then a credit grant (created by the webhook, or by the redirect if it gets there first; idempotent). Tab = one subscription on a metered price. Round = one meter event with an identifier. Check = the subscription's final invoice with credits applied.
+- **Ledger:** one JSON document per buyer in Redis, changed only by compare-and-set. Pure rules in `src/ledger.ts`. Stripe is the record of money; the ledger can be rebuilt from it.
+- **Known Stripe behaviour we handle:** meters lag 30 to 70 seconds, so closing waits for the invoice preview to show every unit; usage is summed in whole UTC minutes per customer, so a new tab's subscription starts after the minute in which the previous tab closed; cards on an India account need 3D Secure, which Checkout handles.
 
 ## Working rules
 
-- Secrets live in `.env` (gitignored). Never print, commit or paste key values. Only `sk_test_` / `pk_test_` keys.
-- Demo first: build the golden path end to end before deepening any part. Keep `main` demoable. Commit and push small and often.
-- Never fake the core (the tab ledger and the Stripe calls). Mock only the periphery and label the mocks.
-- Claim only what the repo can show.
-- On this machine do not use `grep`, `rg` or `find` in the shell (blocked by hooks).
+- Secrets live in `.env` (gitignored) and in Vercel's environment. Never print, commit or paste a key. Sandbox keys only.
+- Never fake the core (holds, cut-off, settlement). Mock only the edges and label them (`simulated: true`).
+- Claim only what the repo and the live URL can show.
+- Prefix every Stripe object name with "Tab" and tag it `metadata.app = "tab"`. Leave other objects in the sandbox alone.
+- On this machine `grep`, `rg` and `find` are blocked by hooks. Use Arbor (`arbor query "name" .`).
+- Commit and push after every milestone.
+
+## Commands
+
+```
+npm run dev                                         # API on http://localhost:8787
+npm test                                            # ledger and worker tests
+npm run typecheck
+npx tsx scripts/e2e.ts https://tab-api.vercel.app   # whole flow against the live API (add: us|gb|sg, then "again" for a second tab)
+npx tsx scripts/webhook.ts https://tab-api.vercel.app   # re-register the webhook, saves the secret to .env
+vercel deploy --prod --yes                          # deploy the API
+```
 
 ## Where things are
 
-- `README.md` — the pitch.
-- `research/` — research behind the idea: Stripe build path, kill-check, market evidence, judges, Codex red team.
+`src/ledger.ts` rules · `src/service.ts` transactions, worker, settlement · `src/stripe.ts` Stripe calls · `src/app.ts` routes · `src/types.ts` response types (safe to import from the frontend) · `src/config.ts` seller, buyers, prices · `scripts/` end-to-end run, webhook setup, sandbox probes · `test/` · `research/` (06 is the sandbox findings).

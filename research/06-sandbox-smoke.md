@@ -18,6 +18,8 @@ node scripts/probe-rounding.mjs        # rounding of quantity x unit_amount_deci
 node scripts/probe-void.mjs in_...     # void an open smoke invoice, check credits come back
 ```
 
+The smoke script cancels its own leftover subscriptions at the end (`--keep` prevents that). Each full run deliberately produces two open overage invoices on its own smoke customers (Singapore S$2.20, second US tab $1.00). Their ids are in the final `SUMMARY` line as `sgd.invoiceId` and `reopen.invoiceId`; void them with `probe-void.mjs`. The six from the runs below are already voided. The file in place is byte-for-byte the version that produced run 4 (exit 0).
+
 ## 0. Findings that change the design
 
 1. **A meter event takes 30 to 70 seconds to become billable.** 69 samples, minimum 30.7 s, maximum 68.9 s, median about 47 s for a steady stream and about 60 s for a burst. Same on a meter created 12 seconds earlier and on one 8 minutes old. Meter event summaries and `invoices.createPreview` flip together (within 2 s of each other). Details in section 6.

@@ -104,6 +104,25 @@ check(s.balance.available.units === 200 && s.balance.held.units === 0, `final: $
 const tr = await call("GET", `/api/accounts/${account}/stripe`);
 check(tr.status === 200, `stripe read: credit balance ${tr.json.credit_balance?.formatted}, ${tr.json.credit_grants?.length} grant(s), ${tr.json.subscriptions?.length} subscription(s), ${tr.json.invoices?.length} invoice(s)`);
 
+if (process.argv[4] === "again") {
+  // A second tab opened straight after the first: its bill must hold only its own usage.
+  r = await call("POST", `/api/accounts/${account}/test-topup`, { packs: 1 });
+  check(r.status === 200 && r.json.balance?.available?.units === 1200, `second pack: ${bal(r.json)}`);
+  r = await call("POST", `/api/accounts/${account}/tabs`, { limit_units: 400 });
+  check(r.status === 201, `second tab opened at once: ${r.json.tab?.id}, Stripe subscription ${r.json.tab?.stripe?.subscription ?? "follows after the usage minute"}`);
+  const tab2 = r.json.tab.id as string;
+  r = await call("POST", `/api/tabs/${tab2}/run`, { rounds: ["de"], pace: "fast" });
+  check(r.status === 202 && r.json.tab?.rounds?.[0]?.state === "running", "second tab: German round running");
+  s = await until(account, (x) => x.tab?.rounds?.every((y: any) => y.state === "done" && y.stripe_meter_event), "second tab's round and meter event", 180_000);
+  check(s.tab.spent.units === 400 && !!s.tab.stripe.subscription, `second tab: 400 listings done, subscription ${s.tab.stripe.subscription}`);
+  r = await call("POST", `/api/tabs/${tab2}/close`);
+  s = await until(account, (x) => x.tab === null && x.history?.[0]?.id === tab2, "the second check to settle");
+  const chk2 = s.history[0].check;
+  check(chk2.stripe_units_seen === 400 && chk2.credits_applied?.units === 400 && chk2.amount_due?.minor === 0, `second check: Stripe billed ${chk2.stripe_units_seen} listings, credits applied ${chk2.credits_applied?.formatted}, due ${chk2.amount_due?.formatted}`);
+  const tr2 = await call("GET", `/api/accounts/${account}/stripe`);
+  check(tr2.json.credit_balance?.units === s.balance.available.units, `Stripe credit balance ${tr2.json.credit_balance?.formatted} equals ledger available ${s.balance.available.formatted}`);
+}
+
 console.log("\nFeed (oldest first):");
 for (const ev of [...s.feed].reverse()) console.log(`  ${ev.at.slice(11, 19)} ${ev.source.padEnd(7)} ${ev.type.padEnd(20)} ${ev.message}`);
 console.log(`\nALL CHECKS PASSED in ${((Date.now() - t0) / 1000).toFixed(1)}s. Customer: ${s.stripe.customer_url}`);

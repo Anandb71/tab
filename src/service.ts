@@ -342,22 +342,48 @@ export async function openTab(accountId: string, limit: number, label?: string):
   );
   const p = PROFILES[doc.profile];
   await getStore().setTabIndex(tabId, accountId);
-  try {
-    const sub = await S.openSubscription({ customer: accountId, profile: p, tabId, limitUnits: limit });
-    await tx(accountId, (d) => {
-      if (d.tab?.id === tabId) d.tab.sub = sub.id;
-    });
-    await emit(accountId, "tab.opened", "tab", `Tab opened with a limit of ${money(limit, p).formatted}. That much of the balance is now held.`, {
-      tab: tabId,
-      limit_units: limit,
-      subscription: sub.id,
-    });
-  } catch (e) {
-    // No Stripe subscription means no way to bill: undo the hold and report it.
-    await tx(accountId, (d) => L.voidTab(d, tabId, nowIso())).catch(() => null);
-    throw e;
+  await emit(accountId, "tab.opened", "tab", `Tab opened with a limit of ${money(limit, p).formatted}. That much of the balance is now held.`, {
+    tab: tabId,
+    limit_units: limit,
+  });
+  const wait = subscriptionSafeAt(doc) - Date.now();
+  if (wait > 0) {
+    // The hold is live now; the Stripe subscription follows once the previous tab's usage minute has passed.
+    background(sleep(wait).then(() => ensureSubscription(accountId, tabId)));
+  } else {
+    try {
+      await ensureSubscription(accountId, tabId);
+    } catch (e) {
+      // No Stripe subscription means no way to bill: undo the hold and report it.
+      await tx(accountId, (d) => L.voidTab(d, tabId, nowIso())).catch(() => null);
+      throw e;
+    }
   }
   return getState(accountId);
+}
+
+/**
+ * Stripe adds up meter usage in whole UTC minutes, per customer. Two tabs of one buyer that
+ * touch the same minute would each be billed for all of that minute's usage. So a new tab's
+ * subscription starts only after the minute in which the previous tab closed.
+ */
+function subscriptionSafeAt(doc: L.Doc): number {
+  const prev = doc.history.find((t) => t.spent > 0 && t.closed_at);
+  return prev?.closed_at ? (Math.floor(Date.parse(prev.closed_at) / 60_000) + 1) * 60_000 + 1500 : 0;
+}
+
+/** Creates the tab's Stripe subscription if it is time and it does not exist yet. Safe to call repeatedly. */
+async function ensureSubscription(accountId: string, tabId: string): Promise<string | null> {
+  const doc = await getStore().get(accountId);
+  const tab = doc?.tab;
+  if (!doc || !tab || tab.id !== tabId) return null;
+  if (tab.sub) return tab.sub;
+  if (Date.now() < subscriptionSafeAt(doc)) return null;
+  const sub = await S.openSubscription({ customer: accountId, profile: PROFILES[doc.profile], tabId, limitUnits: tab.limit });
+  await tx(accountId, (d) => {
+    if (d.tab?.id === tabId) d.tab.sub = sub.id;
+  });
+  return sub.id;
 }
 
 function roundSpec(key: string): { key: string; label: string; units: number } {
@@ -412,6 +438,7 @@ async function driveRound(accountId: string, tabId: string, key: string, pace: P
     const live = workerInfo().mode === "openai";
     const pourUnits = live ? 40 : PACES[pace].pour_units;
     const pourMs = live ? 0 : PACES[pace].pour_ms;
+    const lanes = live ? 5 : 1;
     const listings = buildCatalog(JOB.round_units);
     for (;;) {
       const doc = await getStore().get(accountId);
@@ -419,25 +446,37 @@ async function driveRound(accountId: string, tabId: string, key: string, pace: P
       if (!round || round.state !== "running") return;
       if (round.done >= round.max) break;
       const t0 = Date.now();
-      const n = Math.min(pourUnits, round.max - round.done);
-      const items = listings.slice(round.done % listings.length, (round.done % listings.length) + n);
-      const out = await localizeChunk(key, items);
-      const tail = out.outputs.slice(-2).map((o) => ({
-        sku: o.sku,
-        source: items.find((x) => x.sku === o.sku)?.title ?? "",
-        output: o.title,
-      }));
-      const { result } = await tx(accountId, (d) =>
-        L.pour(d, tabId, key, n, {
-          sample: tail,
-          simulated: out.simulated,
-          lastCallRatio: DEFAULTS.last_call_ratio,
-          nowMs: Date.now(),
-        }),
-      );
-      if (result.hitLastCall) {
-        await emit(accountId, "tab.last_call", "tab", "Last call: the tab has passed 80% of its limit.", { tab: tabId });
+      // With a live model, several chunks are in flight at once; each records its own pour when it returns.
+      const jobs: Promise<void>[] = [];
+      let offset = round.done;
+      for (let lane = 0; lane < lanes && offset < round.max; lane++) {
+        const n = Math.min(pourUnits, round.max - offset);
+        const start = offset % listings.length;
+        offset += n;
+        jobs.push(
+          (async () => {
+            const items = listings.slice(start, start + n);
+            const out = await localizeChunk(key, items);
+            const tail = out.outputs.slice(-2).map((o) => ({
+              sku: o.sku,
+              source: items.find((x) => x.sku === o.sku)?.title ?? "",
+              output: o.title,
+            }));
+            const { result } = await tx(accountId, (d) =>
+              L.pour(d, tabId, key, n, {
+                sample: tail,
+                simulated: out.simulated,
+                lastCallRatio: DEFAULTS.last_call_ratio,
+                nowMs: Date.now(),
+              }),
+            );
+            if (result.hitLastCall) {
+              await emit(accountId, "tab.last_call", "tab", "Last call: the tab has passed 80% of its limit.", { tab: tabId });
+            }
+          })(),
+        );
       }
+      await Promise.all(jobs);
       const wait = pourMs - (Date.now() - t0);
       if (wait > 0) await sleep(wait);
     }
@@ -472,6 +511,8 @@ export async function commitRound(accountId: string, tabId: string, key: string)
 
 async function sendMeter(accountId: string, tabId: string, round: L.RoundRec): Promise<void> {
   if (round.done <= 0) return;
+  // Usage only counts inside the tab's subscription, so that has to exist first.
+  if (!(await ensureSubscription(accountId, tabId))) return;
   const identifier = `${tabId}_${round.key}`;
   await S.recordUsage({ customer: accountId, units: round.done, identifier });
   await tx(accountId, (d) => L.markMeterSent(d, tabId, round.key, identifier, nowIso()));
@@ -585,21 +626,26 @@ async function settleStep(accountId: string): Promise<boolean> {
     tx(accountId, (d) => L.updateCheck(d, tab.id, { ...patch, lock: undefined })).catch(() => null);
   try {
     // Nothing used: end the subscription, nothing to bill.
-    if (tab.spent === 0 || !tab.sub) {
+    if (tab.spent === 0) {
       if (tab.sub) await S.cancelSubscription(tab.sub);
       await finish(accountId, tab, p, { status: "settled", credits_applied_minor: 0, amount_due_minor: 0 });
       return true;
     }
+    const sub = tab.sub ?? (await ensureSubscription(accountId, tab.id));
+    if (!sub) {
+      await unlock();
+      return false;
+    }
     // Every finished round must be on the meter before the invoice is cut.
     for (const r of tab.rounds) if (r.state === "done" && !r.meter) await sendMeter(accountId, tab.id, r);
 
-    const seen = await S.usageSeen({ customer: accountId, subscription: tab.sub });
+    const seen = await S.usageSeen({ customer: accountId, subscription: sub });
     const waited = now - Date.parse(tab.check.started_at);
     if (seen < tab.spent && waited < SETTLE_WAIT_MS) {
       await unlock({ seen_units: seen });
       return false;
     }
-    const inv = await S.settleSubscription(tab.sub);
+    const inv = await S.settleSubscription(sub);
     await finish(accountId, tab, p, {
       status: "settled",
       seen_units: seen,
@@ -648,6 +694,9 @@ async function nudge(doc: L.Doc): Promise<void> {
   if (tab.state === "closing") {
     await settleStep(doc.id);
     return;
+  }
+  if (!tab.sub && now >= subscriptionSafeAt(doc) && now - Date.parse(tab.opened_at) > 3000) {
+    background(ensureSubscription(doc.id, tab.id));
   }
   for (const r of tab.rounds) {
     const quiet = now - (r.hb ?? Date.parse(r.started_at ?? tab.opened_at));
