@@ -75,8 +75,21 @@ A finished round is never run again, and its meter event carries an identifier, 
 **"Others do credit reservations already."**
 Yes, and Stripe's own guide for AI companies recommends them. What is different here: it sits on the seller's existing Stripe meters and credit grants with no second billing system, the limit belongs to the buyer and comes with pause, approve and resume, and it works in ordinary currency with a card.
 
+**"Won't Stripe just build this?"**
+Faster metering from Stripe would make Tab simpler, not unnecessary. Someone still has to own the buyer's limit, the pause, the approval and the resume, and that is a product, not a meter. And Tab runs on plain Stripe Billing, meters and credit grants, which is what an Indian account can use today.
+
 **"What is not built?"**
 Sellers' self-serve onboarding, authentication on the API, and automatic top-up when a buyer has run out of prepaid credit (today the approval is refused with the shortfall and the buyer buys another pack). The demo buyers are fictional.
+
+## Evidence you can cite
+
+Sources and links are in [research/03-pain-evidence-market.md](../research/03-pain-evidence-market.md). Open the link before you quote a number on stage.
+
+- A three-developer startup paying about $180 a month got an $82,314 bill in 48 hours after a key was stolen (The Register, February 2026).
+- OpenAI's own help pages tell customers not to treat the prepaid balance as an instant spending cutoff.
+- 79 of the top 500 SaaS and AI companies now price in credits, up from 35.
+- Stripe bought Metronome, a usage billing company, in January 2026.
+- Measured by us today: Stripe's meter took 30 to 70 seconds to show usage in the sandbox.
 
 ## Words to avoid
 
