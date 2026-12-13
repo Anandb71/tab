@@ -1,0 +1,313 @@
+@import "tailwindcss";
+
+/*
+  Tab — design tokens
+  Black ground, silver type, chrome for what is spent, glass for what is held.
+  No hue anywhere: state is carried by luminance, texture and shape.
+*/
+@theme inline {
+  --font-sans: "Mona Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --color-ground: #000000;
+  --color-graphite: #16171a;
+  --color-steel: #8b9098;
+  --color-silver: #c9cdd3;
+  --color-chrome: #f4f5f7;
+  --color-hairline: rgb(255 255 255 / 0.1);
+
+  --radius-panel: 28px;
+  --radius-inset: 18px;
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root {
+  color-scheme: dark;
+  --chrome-gradient: linear-gradient(
+    178deg,
+    #ffffff 0%,
+    #e9ebee 22%,
+    #9ea3ab 46%,
+    #f1f2f4 58%,
+    #b9bdc4 78%,
+    #6f747c 100%
+  );
+}
+
+html {
+  background: #000;
+}
+
+body {
+  background: #000;
+  color: var(--color-silver);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: rgb(255 255 255 / 0.85);
+  color: #000;
+}
+
+/* ---------- type ---------- */
+
+/* Wide, light figures: the one place the width axis is opened up. */
+.figure {
+  font-stretch: 122%;
+  font-weight: 300;
+  letter-spacing: -0.035em;
+  line-height: 0.95;
+}
+
+.title {
+  font-stretch: 112%;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+/* Mona Sans draws its tabular figures with a slashed zero, which reads as code.
+   Money here is set in the proportional figures instead. */
+.nums {
+  font-variant-numeric: normal;
+}
+
+.chrome-text {
+  background: var(--chrome-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ---------- deep space ---------- */
+
+/* The lit edge of a body just out of frame, overhead: the only light source on the page. */
+.limb {
+  position: absolute;
+  left: 50%;
+  top: calc(-200vmax + 92px);
+  width: 200vmax;
+  height: 200vmax;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: #000;
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.55),
+    0 2px 14px 1px rgb(255 255 255 / 0.5),
+    0 14px 70px 6px rgb(225 232 245 / 0.22),
+    0 60px 220px 40px rgb(200 210 230 / 0.1);
+}
+
+/* ---------- liquid glass ---------- */
+
+.glass {
+  position: relative;
+  border-radius: var(--radius-panel);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.022) 42%, rgb(255 255 255 / 0.035));
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  backdrop-filter: blur(22px) saturate(140%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.24),
+    inset 0 -1px 0 rgb(255 255 255 / 0.05),
+    inset 0 0 0 1px rgb(255 255 255 / 0.07),
+    0 40px 80px -40px rgb(0 0 0 / 0.9);
+}
+
+/* Specular rim: a thin lit edge that is brighter where light would catch it. */
+.glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(140deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.02) 30%, rgb(255 255 255 / 0.02) 70%, rgb(255 255 255 / 0.22));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+/* One continuous page: sections are separated by a hairline and space, never boxed. */
+.flow {
+  padding: 2.75rem 0;
+  border-top: 1px solid rgb(255 255 255 / 0.09);
+}
+.flow:first-child {
+  border-top: 0;
+  padding-top: 1.25rem;
+}
+
+/* A row inside a section: same idea, one level down. */
+.glass-inset {
+  padding-left: 0;
+  padding-right: 0;
+  border-top: 1px solid rgb(255 255 255 / 0.09);
+}
+
+.well {
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.55);
+  box-shadow:
+    inset 0 2px 6px rgb(0 0 0 / 0.9),
+    inset 0 0 0 1px rgb(255 255 255 / 0.09),
+    0 1px 0 rgb(255 255 255 / 0.1);
+}
+
+/* ---------- controls ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0 1.35rem;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 560;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  transition: transform 160ms var(--ease-out-soft), filter 160ms, opacity 160ms, background 160ms;
+  cursor: pointer;
+  user-select: none;
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.975);
+}
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.btn:focus-visible,
+.chip:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+/* Polished metal: the primary action on any screen. */
+.btn-chrome {
+  color: #060607;
+  background: linear-gradient(180deg, #ffffff 0%, #dfe2e6 38%, #a9aeb6 52%, #e6e8eb 70%, #c2c6cc 100%);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    inset 0 -1px 0 rgb(0 0 0 / 0.25),
+    0 10px 30px -10px rgb(255 255 255 / 0.35),
+    0 2px 6px rgb(0 0 0 / 0.6);
+}
+.btn-chrome:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.btn-glass {
+  color: var(--color-chrome);
+  background: rgb(255 255 255 / 0.07);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), inset 0 0 0 1px rgb(255 255 255 / 0.1);
+}
+.btn-glass:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.12);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 38px;
+  padding: 0 0.95rem;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-steel);
+  background: rgb(255 255 255 / 0.04);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.09);
+  transition: background 160ms, color 160ms, box-shadow 160ms;
+  cursor: pointer;
+}
+.chip:hover:not(:disabled) {
+  color: var(--color-chrome);
+}
+.chip[aria-pressed="true"] {
+  color: #060607;
+  background: linear-gradient(180deg, #fff, #c9cdd3);
+  box-shadow: inset 0 1px 0 #fff, 0 6px 18px -8px rgb(255 255 255 / 0.4);
+}
+.chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.link {
+  color: var(--color-chrome);
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.3);
+  text-underline-offset: 3px;
+}
+.link:hover {
+  text-decoration-color: #fff;
+}
+
+/* ---------- the gauge ---------- */
+
+/* Held but not yet poured: frosted glass with a slow moving grain. */
+.reserved-fill {
+  background-image: repeating-linear-gradient(
+    115deg,
+    rgb(255 255 255 / 0.2) 0 2px,
+    rgb(255 255 255 / 0.06) 2px 9px
+  );
+  background-size: 200% 100%;
+  animation: drift 2.4s linear infinite;
+}
+
+/* Refused: outline only, nothing inside. */
+.refused-fill {
+  background-image: repeating-linear-gradient(115deg, rgb(255 255 255 / 0.16) 0 1px, transparent 1px 8px);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35);
+}
+
+@keyframes drift {
+  to {
+    background-position: -40px 0;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.rise {
+  animation: rise 420ms var(--ease-out-soft) both;
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.35;
+  }
+}
+.breathe {
+  animation: breathe 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reserved-fill,
+  .rise,
+  .breathe {
+    animation: none;
+  }
+  * {
+    transition-duration: 0.01ms !important;
+  }
+}

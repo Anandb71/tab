@@ -1,0 +1,12 @@
+{
+  // SOLISTAIR dashboard on Cloudflare Workers, served as static assets.
+  // `next build` writes the site to ./out (see output: "export" in next.config.ts).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "solistair",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./out",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}
