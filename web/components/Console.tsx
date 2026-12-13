@@ -173,8 +173,9 @@ function Unreachable({ message }: { message: string }) {
 // ---------------------------------------------------------------------------
 
 function TabHero({ tab, profile, config, ctl, stage, onBuyPack }: { tab: Tab; profile: BuyerProfile; config: TabConfig; ctl: AccountController; stage: Stage; onBuyPack: () => void }) {
-  const pouring = tab.rounds.filter((r) => r.state === "running").reduce((n, r) => n + r.done.units, 0);
-  const poured = useTween(tab.spent.units + pouring, 260);
+  // The API adds to tab.spent as each listing finishes, so spent already includes rounds in flight.
+  // Summing the rounds gives the same figure and also covers a source that only commits at the end.
+  const poured = useTween(Math.max(tab.spent.units, tab.rounds.reduce((n, r) => n + r.done.units, 0)), 260);
   const approveUrl = typeof window === "undefined" ? "" : `${window.location.origin}/approve?tab=${encodeURIComponent(tab.id)}`;
 
   const status =

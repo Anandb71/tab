@@ -13,13 +13,18 @@ export function Gauge({ tab, profile, unitLabel }: { tab: Tab; profile: BuyerPro
   const limit = tab.limit.units;
   const spent = tab.spent.units;
   const reserved = tab.reserved.units;
-  const pouring = tab.rounds.filter((r) => r.state === "running").reduce((n, r) => n + r.done.units, 0);
+  const pouring = tab.rounds.some((r) => r.state === "running");
   const refused = tab.cut_off ? tab.cut_off.needed.units : 0;
 
+  // The API moves units from reserved to spent as each listing finishes, so spent already
+  // includes rounds in flight. Summing the rounds also covers a source that commits at the end.
+  const poured = Math.max(spent, tab.rounds.reduce((n, r) => n + r.done.units, 0));
+  const committed = Math.max(spent + reserved, poured);
+
   // When a round is refused the scale stretches so the overshoot can be seen past the limit.
-  const total = Math.max(limit, spent + reserved + refused, 1);
+  const total = Math.max(limit, committed + refused, 1);
   const pct = (n: number) => `${(n / total) * 100}%`;
-  const poured = spent + pouring;
+  const stretched = total > limit;
 
   const legend = [
     { name: "Spent", value: tab.spent, hint: "finished work", swatch: "bg-chrome" },
@@ -40,20 +45,20 @@ export function Gauge({ tab, profile, unitLabel }: { tab: Tab; profile: BuyerPro
       >
         <div className="absolute inset-[5px] overflow-hidden rounded-full">
           {/* reserved: frosted, behind the chrome */}
-          <div className="reserved-fill absolute inset-y-0 left-0 rounded-full transition-[width] duration-300 ease-linear" style={{ width: pct(spent + reserved) }} />
+          <div className="reserved-fill absolute inset-y-0 left-0 rounded-full transition-[width] duration-300 ease-linear" style={{ width: pct(committed) }} />
 
           {/* poured: liquid chrome, revealed left to right */}
           <div
             className="absolute inset-0 transition-[clip-path] duration-300 ease-linear"
             style={{ clipPath: `inset(0 ${100 - (poured / total) * 100}% 0 0 round 999px)` }}
           >
-            <Chrome className="h-full w-full" scale={0.42} speed={pouring > 0 ? 2.4 : 0.7} />
+            <Chrome className="h-full w-full" scale={0.42} speed={pouring ? 2.4 : 0.7} />
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/35 via-transparent to-black/45" />
           </div>
 
           {/* refused: outline only, sitting past the limit */}
           {refused > 0 && (
-            <div className="refused-fill rise absolute inset-y-0 rounded-full" style={{ left: pct(spent + reserved), width: pct(refused) }} />
+            <div className="refused-fill rise absolute inset-y-0 rounded-full" style={{ left: pct(committed), width: pct(refused) }} />
           )}
         </div>
 
@@ -69,9 +74,12 @@ export function Gauge({ tab, profile, unitLabel }: { tab: Tab; profile: BuyerPro
       {/* scale captions */}
       <div className="relative mt-3 h-5 text-[13px] text-steel">
         <span className="absolute left-0">0</span>
-        <span className="absolute -translate-x-1/2 max-sm:hidden" style={{ left: pct(limit * 0.8) }}>
-          Last call
-        </span>
+        {/* While the scale is stretched past the limit the two captions would collide, so only the limit is named. */}
+        {!stretched && (
+          <span className="absolute -translate-x-1/2 max-sm:hidden" style={{ left: pct(limit * 0.8) }}>
+            Last call
+          </span>
+        )}
         <span className="nums absolute -translate-x-full whitespace-nowrap text-chrome" style={{ left: pct(limit) }}>
           Limit {tab.limit.formatted}
         </span>

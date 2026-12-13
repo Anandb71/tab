@@ -260,7 +260,7 @@ export function Settling({ tab }: { tab: Tab }) {
     <div className="rise" aria-live="polite">
       <h2 className="title text-[26px] text-chrome sm:text-[30px]">Settling the check on Stripe</h2>
       <p className="nums mt-3 max-w-[56ch] text-[17px] leading-relaxed text-silver">
-        Usage is being invoiced against the prepaid credits. Stripe has counted {units(seen)} of {units(used)} units so far. This takes a few seconds to about a minute.
+        Usage is being invoiced against the prepaid credits. Stripe has counted {units(seen)} of {units(used)} units so far. This takes about a minute, because Stripe&rsquo;s meter adds usage up a little behind the work.
       </p>
       <div className="well mt-6 h-3 max-w-md overflow-hidden p-[3px]">
         <div className="h-full rounded-full bg-chrome transition-[width] duration-500" style={{ width: `${used ? Math.min(100, (seen / used) * 100) : 100}%` }} />
