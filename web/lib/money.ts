@@ -11,7 +11,10 @@ export function money(units: number, p: Priced): Money {
     currency: p.currency.toUpperCase(),
     minimumFractionDigits: 2,
     maximumFractionDigits: wholeCents ? 2 : 4,
-  }).format(minor / 100);
+  })
+    .format(minor / 100)
+    // The backend writes Singapore dollars as S$, so a US buyer and a Singapore buyer never look alike.
+    .replace(/^\$/, p.currency.toLowerCase() === "sgd" ? "S$" : "$");
   return { units, minor, currency: p.currency, formatted };
 }
 

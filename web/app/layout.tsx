@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/inter/opsz.css";
 import "./globals.css";
+import "./ribbon.css";
 
 export const metadata: Metadata = {
   title: "SOLISTAIR: authorization for usage-based billing",

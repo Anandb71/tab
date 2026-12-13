@@ -3,48 +3,58 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 /**
- * A bar of clear glass floating above the page, drawn from its optics.
+ * A slab of clear glass floating above the page, drawn from its optics.
  *
- * The bar is a slab with a rounded rim. Looking straight down, the flat middle shows the page
- * undisturbed; on the rim the surface tilts, so the line of sight bends on entering the glass
- * (Snell's law: sin(i) = n sin(t)) and lands on the page further in.
+ * The slab is optically flat across its body: looking straight down, the page passes through
+ * undisturbed apart from a light frost. Only a thin rim (RIM px) curves away, with a squircle
+ * profile z(t) = (1 - (1 - t)^4)^(1/4), so the surface tilts gently at first and steeply right at
+ * the edge. Where it tilts, the line of sight bends on entering the glass (Snell's law:
+ * sin(i) = n sin(t)) and lands further in, which compresses the page just inside the edge.
  *
  * Glass does not have one refractive index. n rises as the wavelength shortens (Cauchy's
- * equation, n = A + B / wavelength^2), so blue bends more than red and a white edge seen through
- * the rim comes apart into a thin spectrum. That is prism dispersion. Each colour channel is
- * therefore displaced by its own amount, worked out from its own index.
+ * equation, n = A + B / wavelength^2), so blue bends more than red and a bright edge seen through
+ * the rim splits into a thin spectrum: prism dispersion. Each colour channel is displaced by its
+ * own amount, worked out from its own index, and the three are recombined.
  *
- * The same surface normals light the rim: a highlight where the surface faces half-way between
- * the eye and the light overhead, a weaker one on the far side where light crosses the slab and
- * comes back, and a Fresnel term (Schlick) that makes the glass more mirror-like at grazing angles.
+ * The same normals light the rim: a crisp hairline brightest on the arc that faces the light
+ * (top left), a fainter one where the light crosses the slab and exits (bottom right), and a
+ * Schlick Fresnel term that makes the steep rim more mirror-like than the flat body.
  *
  * Refraction runs as an SVG filter inside backdrop-filter, which only Chromium supports.
- * Other browsers keep the frosted fallback from the stylesheet.
+ * Other browsers keep the frosted fallback from app/ribbon.css.
  */
 
-// Cauchy coefficients. A real crown glass has B near 0.004 um^2; this is about ten times
-// more dispersive so the spectrum is wide enough to see on a rim a few pixels deep.
-const CAUCHY_A = 1.4;
-const CAUCHY_B = 0.05;
+// Cauchy coefficients. Crown glass has B near 0.004 um^2; this is more dispersive so the
+// spectrum is visible on a rim a few pixels deep, while staying a fringe, not a rainbow.
+const CAUCHY_A = 1.45;
+const CAUCHY_B = 0.03;
 const WAVELENGTH_UM = { r: 0.64, g: 0.54, b: 0.46 };
 const indexAt = (um: number) => CAUCHY_A + CAUCHY_B / (um * um);
 const N = { r: indexAt(WAVELENGTH_UM.r), g: indexAt(WAVELENGTH_UM.g), b: indexAt(WAVELENGTH_UM.b) };
 
-// The slab, in CSS pixels.
-const THICKNESS = 16; // height of the glass at its flat middle
-const HOVER = 44; // gap between the underside of the glass and the page behind it
+/** Width of the curved rim, in CSS px. Everything further in is flat. */
+export const RIM = 8;
+/** Optical depth of the slab below the rim surface, in CSS px: how far a bent ray travels sideways. */
+const DEPTH = 12;
+/** Steepest tilt considered, so the very edge does not reach total grazing incidence. */
+const MAX_INCIDENT = (84 * Math.PI) / 180;
 
-/** Angle between the line of sight inside the glass and the vertical, for a surface of this slope. */
-function bend(slope: number, n: number) {
-  const incident = Math.atan(slope);
-  return incident - Math.asin(Math.sin(incident) / n);
+/** Slope of the squircle rim at depth t (0 at the outer edge, 1 where the flat body begins). */
+function slopeAt(t: number) {
+  const u = 1 - t;
+  const inner = 1 - u ** 4;
+  if (inner <= 1e-6) return Math.tan(MAX_INCIDENT);
+  // dz/dd for z = (1 - u^4)^(1/4), with u = 1 - d / RIM; scaled so the rim rises by DEPTH.
+  const s = ((DEPTH / RIM) * u ** 3) / inner ** 0.75;
+  return Math.min(s, Math.tan(MAX_INCIDENT));
 }
 
-/** How far sideways the line of sight lands, at depth t (0 at the edge, 1 where the rim ends). */
-function shift(t: number, rim: number, n: number) {
-  const height = THICKNESS * (1 - (1 - t) * (1 - t));
-  const slope = ((2 * THICKNESS) / rim) * (1 - t);
-  return (height + HOVER) * Math.tan(bend(slope, n));
+/** Sideways travel of the line of sight at rim depth t, for refractive index n. */
+function shift(t: number, n: number) {
+  if (t >= 1) return 0;
+  const incident = Math.atan(slopeAt(t));
+  const bend = incident - Math.asin(Math.sin(incident) / n);
+  return DEPTH * Math.tan(bend);
 }
 
 /** Distance inside a rounded rectangle, and the outward direction at that point. */
@@ -71,15 +81,14 @@ interface Optics {
 
 function build(w: number, h: number): Optics | null {
   const r = h / 2;
-  const rim = Math.min(r * 0.72, 20);
 
-  // The largest shift per channel sets that channel's displacement scale.
-  const peak = { r: 0, g: 0, b: 0 };
-  for (let i = 0; i <= 40; i++) {
-    const t = i / 40;
-    peak.r = Math.max(peak.r, shift(t, rim, N.r));
-    peak.g = Math.max(peak.g, shift(t, rim, N.g));
-    peak.b = Math.max(peak.b, shift(t, rim, N.b));
+  // Each channel's displacement scale comes from its own peak shift; the map encodes green.
+  const peak = { r: shift(0, N.r), g: shift(0, N.g), b: shift(0, N.b) };
+  for (let i = 1; i <= 60; i++) {
+    const t = i / 60;
+    peak.r = Math.max(peak.r, shift(t, N.r));
+    peak.g = Math.max(peak.g, shift(t, N.g));
+    peak.b = Math.max(peak.b, shift(t, N.b));
   }
   const span = peak.g * 2; // feDisplacementMap moves by scale * (channel - 0.5)
 
@@ -92,13 +101,13 @@ function build(w: number, h: number): Optics | null {
   const map = mapCtx.createImageData(w, h);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      const p = locate(x + 0.5, y + 0.5, w, h, r);
       const i = (y * w + x) * 4;
       let mx = 0;
       let my = 0;
-      if (p.depth >= 0 && p.depth < rim) {
-        const d = shift(p.depth / rim, rim, N.g);
-        // The surface normal leans outward on the rim, so the sight line bends inward.
+      const p = locate(x + 0.5, y + 0.5, w, h, r);
+      if (p.depth >= 0 && p.depth < RIM) {
+        const d = shift(p.depth / RIM, N.g);
+        // The rim leans outward, so the line of sight bends inward.
         mx = -p.ox * d;
         my = -p.oy * d;
       }
@@ -110,7 +119,7 @@ function build(w: number, h: number): Optics | null {
   }
   mapCtx.putImageData(map, 0, 0);
 
-  // 2. Reflections, at device resolution so the highlight stays crisp.
+  // 2. Reflections, at device resolution so the hairline stays crisp.
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const sw = Math.round(w * dpr);
   const sh = Math.round(h * dpr);
@@ -121,39 +130,33 @@ function build(w: number, h: number): Optics | null {
   if (!shineCtx) return null;
   const shine = shineCtx.createImageData(sw, sh);
 
-  // Light comes from the lit horizon above the bar. Half vectors toward the eye (0, 0, 1).
-  const half = (lx: number, ly: number, lz: number) => {
-    const l = Math.hypot(lx, ly, lz);
-    const hx = lx / l;
-    const hy = ly / l;
-    const hz = lz / l + 1;
-    const hl = Math.hypot(hx, hy, hz);
-    return [hx / hl, hy / hl, hz / hl] as const;
-  };
-  const key = half(-0.22, -1, 0.5); // overhead, a little to the left
-  const back = half(0.22, 1, 0.5); // the same light after crossing the slab
+  // Light from the upper left, in the plane of the bar.
+  const ll = Math.hypot(0.72, 0.69);
+  const lx = -0.72 / ll;
+  const ly = -0.69 / ll;
   const f0 = ((N.g - 1) / (N.g + 1)) ** 2;
 
   for (let y = 0; y < sh; y++) {
     for (let x = 0; x < sw; x++) {
       const p = locate((x + 0.5) / dpr, (y + 0.5) / dpr, w, h, r);
-      if (p.depth < 0) continue;
-      const t = Math.min(p.depth / rim, 1);
-      const slope = ((2 * THICKNESS) / rim) * (1 - t);
-      const len = Math.hypot(slope, 1);
-      const nx = (slope * p.ox) / len;
-      const ny = (slope * p.oy) / len;
-      const nz = 1 / len;
+      if (p.depth < 0 || p.depth >= RIM) continue;
+      const t = p.depth / RIM;
+      const s = slopeAt(t);
+      const nz = 1 / Math.hypot(s, 1);
+      const toward = p.ox * lx + p.oy * ly; // 1 where the rim faces the light
+      const facing = Math.max(0, toward) ** 3;
+      const away = Math.max(0, -toward) ** 3;
 
-      const direct = Math.max(0, nx * key[0] + ny * key[1] + nz * key[2]) ** 90;
-      const through = Math.max(0, nx * back[0] + ny * back[1] + nz * back[2]) ** 90 * 0.38;
-      const fresnel = f0 + (1 - f0) * (1 - nz) ** 5;
-      // The very edge: a hairline that is brightest where it faces the light.
-      const facing = Math.max(0, -p.oy * 0.95 - p.ox * 0.2);
-      const away = Math.max(0, p.oy * 0.95 + p.ox * 0.2);
-      const edge = Math.exp(-(p.depth * p.depth) / 1.1) * (0.12 + 0.6 * facing + 0.22 * away);
+      // Hairline specular on the outermost device pixel or so.
+      const line = Math.exp(-(((p.depth * dpr) / 1.1) ** 2));
+      const edge = line * (0.08 + 0.9 * facing + 0.34 * away);
+      // A second, softer catch just inside, where the rim turns: light crossing the slab.
+      const inner = Math.exp(-(((p.depth - 2.2) / 1.1) ** 2)) * (0.1 * facing + 0.08 * away);
+      // Fresnel: steep rim reflects more of the bright surroundings than the flat body.
+      const fresnel = (f0 + (1 - f0) * (1 - nz) ** 5) * 0.16 * (0.25 + 0.75 * Math.max(facing, away * 0.6));
 
-      const a = Math.min(1, direct * 0.85 + through + fresnel * 0.9 * (0.35 + 0.65 * facing) + edge);
+      const a = Math.min(1, edge + inner + fresnel);
+      if (a <= 0.002) continue;
       const i = (y * sw + x) * 4;
       shine.data[i] = 255;
       shine.data[i + 1] = 255;
@@ -216,17 +219,17 @@ export function LiquidGlass({ className = "", children }: { className?: string; 
   // A new id per size, so the browser re-reads the filter after a resize.
   const id = optics ? `${base}-${optics.w}x${optics.h}` : base;
   const live = refract && optics !== null;
-  const glass = live ? `url(#${id}) saturate(1.25)` : undefined;
+  const glass = live ? `url(#${id})` : undefined;
 
   return (
-    <div ref={ref} className={`liquid ${className}`} style={live ? { backdropFilter: glass, WebkitBackdropFilter: glass } : undefined}>
+    <div ref={ref} className={`liquid ${live ? "liquid-live" : ""} ${className}`} style={live ? { backdropFilter: glass, WebkitBackdropFilter: glass } : undefined}>
       {live && optics && (
         <svg aria-hidden width="0" height="0" style={{ position: "absolute" }}>
           <filter id={id} x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
             <feImage href={optics.map} x="0" y="0" width={optics.w} height={optics.h} preserveAspectRatio="none" result="map" />
-            {/* A light frost keeps the labels readable over whatever scrolls underneath. */}
-            <feGaussianBlur in="SourceGraphic" stdDeviation="3.2" result="frost" />
-            {/* One refraction per colour channel, each with its own strength. */}
+            {/* A light frost, so labels stay readable over whatever scrolls underneath. */}
+            <feGaussianBlur in="SourceGraphic" stdDeviation="3" edgeMode="duplicate" result="frost" />
+            {/* One refraction per colour channel, each with its own index of refraction. */}
             <feDisplacementMap in="frost" in2="map" scale={optics.scale.r} xChannelSelector="R" yChannelSelector="G" result="bentR" />
             <feColorMatrix in="bentR" type="matrix" values={ONLY.r} result="red" />
             <feDisplacementMap in="frost" in2="map" scale={optics.scale.g} xChannelSelector="R" yChannelSelector="G" result="bentG" />

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Backdrop } from "./Backdrop";
 import { Gauge } from "./Gauge";
-import { LiquidGlass } from "./LiquidGlass";
+import { Header } from "./Header";
 import { BuyPack, CutOff, OpenTab, OrderRounds, Settling, TheCheck, Welcome } from "./Stages";
 import { Facts, Out, Panel, Pill, Spinner, useTween } from "./ui";
 import { forcePreview } from "@/lib/api";
@@ -30,7 +30,6 @@ function stageOf(state: AccountState | null, seenCheck: string | null, buying: b
   return "ready";
 }
 
-const STEPS = ["Pack", "Tab", "Rounds", "Check"];
 const STEP_OF: Record<Stage, number> = { welcome: -1, pack: 0, open: 1, order: 2, pouring: 2, cut_off: 2, ready: 2, settling: 3, check: 3 };
 
 export function Console() {
@@ -60,7 +59,7 @@ export function Console() {
         {ctl.ready && ctl.unreachable && <Unreachable message={ctl.unreachable} />}
 
         {ctl.ready && !ctl.unreachable && config && (
-          <main className="mt-10 grid gap-x-12 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px] 2xl:mt-14 2xl:grid-cols-[minmax(0,1fr)_460px] 2xl:gap-x-20">
+          <main className={`mt-10 grid grid-cols-[minmax(0,1fr)] gap-x-12 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px] 2xl:mt-14 2xl:grid-cols-[minmax(0,1fr)_460px] 2xl:gap-x-20 ${stage === "welcome" ? "lg:min-h-[calc(100dvh-13rem)] lg:items-center" : ""}`}>
             <div className="min-w-0">
               {ctl.notice && (
                 <div role="status" className={`rise mb-2 flex items-start justify-between gap-4 border-l-2 py-1 pl-4 text-[15px] ${ctl.notice.tone === "problem" ? "border-chrome text-chrome" : "border-white/30 text-silver"}`}>
@@ -85,7 +84,7 @@ export function Console() {
               {state && profile && <Compare config={config} profile={profile} ctl={ctl} tab={tab ?? state.history[0] ?? null} />}
             </div>
 
-            <aside className="max-lg:border-t max-lg:border-white/8 lg:border-l lg:border-white/8 lg:pl-10 2xl:pl-14" aria-label="Account">
+            <aside className="min-w-0 max-lg:border-t max-lg:border-white/8 lg:border-l lg:border-white/8 lg:pl-10 2xl:pl-14" aria-label="Account">
               {state ? (
                 <>
                   <Balance state={state} onBuy={() => (tab ? ctl.topup() : setBuying(true))} busy={ctl.busy !== null} canBuy={stage !== "pack"} />
@@ -100,48 +99,6 @@ export function Console() {
         )}
       </div>
     </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Header
-// ---------------------------------------------------------------------------
-
-function Header({ ctl, step, profile, preview }: { ctl: AccountController; step: number; profile?: BuyerProfile; preview: boolean }) {
-  return (
-    <header className="sticky top-3 z-20 pt-3">
-      <LiquidGlass className="flex h-14 items-center justify-between gap-4 pl-6 pr-2.5 sm:pl-7">
-        <div className="flex min-w-0 items-center gap-7">
-          <span className="text-[15px] font-semibold tracking-[0.18em] text-chrome">SOLISTAIR</span>
-          <ol className="hidden items-center gap-1 md:flex" aria-label="Progress">
-            {STEPS.map((s, i) => (
-              <li key={s} aria-current={i === step ? "step" : undefined} className={`flex items-center gap-2 rounded-full px-3 py-1 text-[13px] font-medium transition ${i === step ? "bg-white/12 text-chrome" : i < step ? "text-silver" : "text-steel"}`}>
-                <span className={`nums flex h-[18px] w-[18px] items-center justify-center rounded-full text-[10px] font-semibold ${i < step ? "bg-chrome text-black" : i === step ? "text-chrome shadow-[inset_0_0_0_1.5px_#f5f5f7]" : "shadow-[inset_0_0_0_1px_rgb(255_255_255/0.28)]"}`}>
-                  {i < step ? "✓" : i + 1}
-                </span>
-                {s}
-              </li>
-            ))}
-          </ol>
-        </div>
-        <div className="flex min-w-0 items-center gap-3">
-          {profile && (
-            <span className="hidden min-w-0 text-right leading-tight sm:block">
-              <span className="block truncate text-[13px] font-medium text-chrome">{profile.buyer_name}</span>
-              <span className="block truncate text-[12px] text-steel">
-                {profile.city}, {profile.currency.toUpperCase()}
-              </span>
-            </span>
-          )}
-          {ctl.mode && <Pill tone={preview ? "outline" : "quiet"}>{preview ? "Preview data" : "Stripe sandbox"}</Pill>}
-          {profile && (
-            <button type="button" className="btn btn-glass !min-h-9 !px-4 text-[13px]" onClick={ctl.startOver}>
-              Start over
-            </button>
-          )}
-        </div>
-      </LiquidGlass>
-    </header>
   );
 }
 

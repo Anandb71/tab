@@ -1,0 +1,39 @@
+/* The header bar. Refraction and highlights are computed in components/LiquidGlass.tsx.
+   .liquid alone is the frosted fallback for browsers that cannot run the refraction filter;
+   .liquid-live is the clear slab, refracting only at its rim. */
+.liquid {
+  position: relative;
+  isolation: isolate;
+  border-radius: 999px;
+  background: rgb(28 28 30 / 0.66);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.1),
+    0 0 0 0.5px rgb(0 0 0 / 0.5),
+    0 2px 6px rgb(0 0 0 / 0.22),
+    0 14px 44px -6px rgb(0 0 0 / 0.55);
+}
+
+/* Flat and nearly clear: a faint neutral tint over the frosted page. */
+.liquid.liquid-live {
+  background: rgb(18 18 20 / 0.4);
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 0.45),
+    0 2px 6px rgb(0 0 0 / 0.22),
+    0 14px 44px -6px rgb(0 0 0 / 0.55);
+}
+
+/* Highlights computed from the same surface as the refraction. */
+.liquid-shine {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background-size: 100% 100%;
+  pointer-events: none;
+}
+.liquid > :not(.liquid-shine):not(svg) {
+  position: relative;
+  z-index: 1;
+}

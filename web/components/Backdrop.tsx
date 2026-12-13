@@ -4,42 +4,56 @@ import { useEffect, useRef } from "react";
 
 const VERT = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
 
-// Light falling from above the page through something that moves slowly, like water or cloth.
-// Folded noise gives the veil; it is brightest behind the header and gone by mid screen.
+// A sheet of dark silk lit from above and slightly right of centre. Folds are layered
+// sines in a slowly warped space (no lattice noise, so nothing repeats or crawls).
+// Light falls off with distance from the source; a broad secondary fold drifts across.
 const FRAG = `
 precision highp float;
 uniform vec2 uRes;
 uniform float uTime;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float noise(vec2 p){
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
-float fbm(vec2 p){
-  float v = 0.0, a = 0.5;
-  for (int i = 0; i < 4; i++) { v += a * noise(p); p = p * 2.03 + vec2(17.3, 9.1); a *= 0.5; }
-  return v;
-}
 void main(){
   vec2 uv = gl_FragCoord.xy / uRes;
-  vec2 p = vec2((uv.x - 0.5) * uRes.x / uRes.y, uv.y);
-  float t = uTime * 0.03;
-  vec2 q = vec2(fbm(p * 1.1 + vec2(0.0, t)), fbm(p * 1.1 + vec2(5.2, -t * 0.8)));
-  vec2 r = vec2(fbm(p * 1.5 + 2.4 * q + vec2(1.7, 9.2) + t * 0.6), fbm(p * 1.5 + 2.4 * q + vec2(8.3, 2.8) - t * 0.5));
-  float f = fbm(p * 1.25 + 2.2 * r);
+  float aspect = uRes.x / uRes.y;
+  // Fold space is scaled by the shorter side so folds keep their shape on any screen.
+  vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / min(uRes.x, uRes.y);
+  float t = uTime * 0.05;
 
-  float fall = smoothstep(0.42, 1.04, uv.y);
-  float veil = pow(f, 2.4) * fall * fall;
-  float source = exp(-pow((1.03 - uv.y) * 3.4, 2.0)) * exp(-pow((uv.x - 0.5 + 0.07 * sin(t * 1.3)) * 1.5, 2.0));
-  float lum = veil * 0.62 + source * 0.2 * (0.55 + 0.9 * f);
+  vec2 q = p * 1.15;
+  q += 0.42 * vec2(sin(q.y * 1.6 + t * 1.3), sin(q.x * 1.2 - t * 1.0));
+  q += 0.22 * vec2(sin(q.y * 2.7 - t * 0.9 + 1.3), sin(q.x * 2.1 + t * 0.8 + 2.1));
 
-  lum += (hash(gl_FragCoord.xy + fract(uTime)) - 0.5) / 160.0;
-  gl_FragColor = vec4(vec3(0.9, 0.93, 1.0) * max(lum, 0.0), 1.0);
+  // Two families of folds crossing at a shallow angle; pow sharpens crests into sheen.
+  float f1 = 0.5 + 0.5 * sin(q.x * 2.3 + q.y * 1.1 + t * 2.2);
+  float f2 = 0.5 + 0.5 * sin(-q.x * 1.2 + q.y * 2.4 - t * 1.6 + 1.7);
+  float silk = 0.55 * pow(f1, 1.7) + 0.45 * pow(f2, 2.4);
+  silk = 0.08 + 0.92 * silk;
+
+  // Light source above the page, slightly right of centre, drifting a little.
+  vec2 src = vec2(0.58 + 0.04 * sin(t * 0.7), 1.12);
+  vec2 d = (uv - src) * vec2(min(aspect, 1.6) * 0.55, 1.45);
+  float r = length(d);
+  float key = exp(-r * r * 5.0);
+  float tail = exp(-r * 3.2);
+
+  // A broad secondary fold of light travelling slowly across the page.
+  float sx = p.x - 0.9 * sin(t * 0.55) + 0.35 * p.y;
+  float sweep = exp(-sx * sx * 3.5) * smoothstep(-0.2, 1.0, uv.y);
+
+  float lum = key * (0.06 + 0.30 * silk)
+            + tail * 0.07 * silk
+            + sweep * 0.075 * silk * (0.4 + 0.6 * uv.y);
+
+  lum *= 1.9;
+
+  // Triangular dither, about one 8-bit step, kills banding in the long falloff.
+  float n = hash(gl_FragCoord.xy + fract(uTime * 7.0)) + hash(gl_FragCoord.yx * 1.37 + fract(uTime * 3.0)) - 1.0;
+  lum += n / 255.0;
+  gl_FragColor = vec4(vec3(0.882, 0.910, 0.961) * max(lum, 0.0), 1.0);
 }`;
 
 /**
- * The page background: one soft light overhead, moving slowly. Monochrome, no stars.
+ * The page background: dark silk lit from above, folding slowly. Monochrome, no stars.
  * Holds a single frame when the user prefers reduced motion, and falls back to a
  * still gradient when WebGL is unavailable.
  */
@@ -51,7 +65,8 @@ export function Backdrop() {
     if (!canvas) return;
     const gl = canvas.getContext("webgl", { antialias: false, alpha: false, powerPreference: "low-power" });
     if (!gl) {
-      canvas.style.background = "radial-gradient(120% 60% at 50% -10%, rgb(210 218 235 / 0.22), transparent 70%)";
+      canvas.style.background =
+        "radial-gradient(90% 55% at 58% -8%, rgb(225 232 245 / 0.28), rgb(225 232 245 / 0.06) 55%, transparent 80%), #000";
       return;
     }
 
@@ -65,6 +80,11 @@ export function Backdrop() {
     gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT));
     gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG));
     gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      canvas.style.background =
+        "radial-gradient(90% 55% at 58% -8%, rgb(225 232 245 / 0.28), rgb(225 232 245 / 0.06) 55%, transparent 80%), #000";
+      return;
+    }
     gl.useProgram(prog);
 
     const buf = gl.createBuffer();
