@@ -22,8 +22,17 @@ function remember(id: string | null) {
   }
 }
 
+// The API words its errors for developers. These are the ones a buyer can actually reach.
+const PLAIN: Record<string, string> = {
+  funding_required: "The prepaid balance does not cover that limit. Buy a pack, then approve.",
+  insufficient_funds: "That limit is more than the prepaid balance available.",
+  tab_not_cut_off: "Already approved. Nothing is waiting on this tab.",
+  tab_already_open: "A tab is already open, or the last one is still settling.",
+  work_in_progress: "A round is still running. Close out when it finishes.",
+};
+
 function describe(e: unknown): string {
-  if (e instanceof ApiFailure) return e.message;
+  if (e instanceof ApiFailure) return PLAIN[e.code] ?? e.message;
   return "Something went wrong. Try again.";
 }
 

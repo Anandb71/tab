@@ -2,10 +2,33 @@ import { ApiFailure, type ApproveBody, type Health, type NaiveRun, type TabApi, 
 import { previewApi } from "./preview";
 import type { AccountState } from "./types";
 
-const ENV_URL = (process.env.NEXT_PUBLIC_SOLISTAIR_API_URL ?? "").replace(/\/+$/, "");
+// One URL, or several separated by commas. The API answers at more than one address
+// (all backed by the same store), so if one cannot be reached the next is tried.
+const HOSTS = (process.env.NEXT_PUBLIC_SOLISTAIR_API_URL ?? "")
+  .split(",")
+  .map((s) => s.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
+const ENV_URL = HOSTS[0] ?? "";
 const FORCE_PREVIEW_KEY = "solistair.force-preview";
+let active = ENV_URL;
 
-async function call<T>(base: string, path: string, init?: { method?: string; body?: unknown }): Promise<T> {
+async function call<T>(_base: string, path: string, init?: { method?: string; body?: unknown }): Promise<T> {
+  let last: unknown;
+  for (const host of [active, ...HOSTS.filter((h) => h !== active)]) {
+    try {
+      const out = await once<T>(host, path, init);
+      active = host;
+      return out;
+    } catch (e) {
+      // Only an address that cannot be reached at all is skipped. An answer, even an error, is final.
+      if (!(e instanceof ApiFailure && e.status === 0)) throw e;
+      last = e;
+    }
+  }
+  throw last;
+}
+
+async function once<T>(base: string, path: string, init?: { method?: string; body?: unknown }): Promise<T> {
   let res: Response;
   try {
     res = await fetch(base + path, {
@@ -15,7 +38,7 @@ async function call<T>(base: string, path: string, init?: { method?: string; bod
       cache: "no-store",
     });
   } catch {
-    throw new ApiFailure(0, "unreachable", `Can't reach the SOLISTAIR API at ${base}.`);
+    throw new ApiFailure(0, "unreachable", "Can't reach the SOLISTAIR API.");
   }
   let json: unknown = null;
   try {

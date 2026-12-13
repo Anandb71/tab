@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Space } from "./Space";
-import { Panel, Pill, Spinner } from "./ui";
+import { Backdrop } from "./Backdrop";
+import { Facts, Panel, Pill, Spinner } from "./ui";
 import { getApi } from "@/lib/api";
 import { ApiFailure, type TabApi } from "@/lib/contract";
+import { money } from "@/lib/money";
 import type { AccountState } from "@/lib/types";
 
 /**
@@ -62,13 +63,15 @@ export function Approve() {
     }
   };
 
+  const profile = state?.account.profile;
+
   return (
-    <div className="relative flex min-h-screen items-center justify-center px-4 py-10">
-      <Space />
+    <div className="relative flex min-h-[100dvh] items-center justify-center px-5 py-8 sm:px-6 sm:py-12">
+      <Backdrop />
 
       <Panel bare className="relative w-full max-w-md" as="div">
-        <div className="flex items-center justify-between">
-          <span className="chrome-text text-[16px] font-semibold tracking-[0.16em] [font-stretch:120%]">SOLISTAIR</span>
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-[15px] font-semibold tracking-[0.18em] text-chrome">SOLISTAIR</span>
           {api.current && <Pill tone={api.current.mode === "preview" ? "outline" : "quiet"}>{api.current.mode === "preview" ? "Preview data" : "Stripe sandbox"}</Pill>}
         </div>
 
@@ -78,61 +81,74 @@ export function Approve() {
           </div>
         )}
 
-        {loaded && !tabId && <Message title="This link is missing its tab" text="Open the approval link or scan the code from the dashboard again." />}
+        {loaded && !tabId && <Message title="Link is missing its tab" text="Scan the code on the dashboard again." />}
 
-        {loaded && tabId && !state && <Message title="Couldn't load this tab" text={problem ?? "Check the link and try again."} />}
+        {loaded && tabId && !state && <Message title="Couldn't load this tab" text={problem ?? "Check the link."} />}
 
-        {loaded && state && approved && (
+        {loaded && state && profile && approved && (
           <div className="rise mt-8">
-            <h1 className="title text-[30px] text-chrome">Approved</h1>
-            <p className="nums mt-3 text-[17px] leading-relaxed text-silver">
-              The limit is now {tab?.limit.formatted ?? approved}. The refused round is resuming on its own, and no card was charged.
-            </p>
+            <h1 className="title text-[28px] text-chrome sm:text-[30px]">Approved</h1>
+            <Facts
+              className="mt-5"
+              rows={[
+                ["Limit", tab?.limit.formatted ?? approved],
+                ["Card charged", money(0, profile).formatted],
+                ["Round", "Resuming"],
+              ]}
+            />
           </div>
         )}
 
-        {loaded && state && !approved && cut && tab && (
+        {loaded && state && profile && !approved && cut && tab && (
           <div className="rise mt-8">
-            <p className="text-[14px] text-steel">{state.account.profile.buyer_name}</p>
-            <h1 className="title mt-1 text-[28px] text-chrome">Another round?</h1>
-            <p className="nums mt-3 text-[16px] leading-relaxed text-silver">
-              {tab.label}: the {cut.round_label} round needs {cut.needed.formatted} and {cut.room.formatted} is left under the {tab.limit.formatted} limit. Nothing was spent on it.
-            </p>
+            <p className="text-[14px] text-steel">{profile.buyer_name}</p>
+            <h1 className="title mt-1 text-[26px] text-chrome sm:text-[28px]">{cut.round_label} is cut off</h1>
+            <Facts
+              className="mt-5"
+              rows={[
+                ["Job", tab.label],
+                ["Round needs", cut.needed.formatted],
+                ["Room under the limit", cut.room.formatted],
+                ["Spent on this round", money(0, profile).formatted],
+                ["Limit now", tab.limit.formatted],
+                ["Limit required", cut.min_limit.formatted],
+                ...(cut.payment_needed.units > 0 ? ([["Prepaid balance short by", cut.payment_needed.formatted]] as [string, string][]) : []),
+              ]}
+            />
 
             {cut.payment_needed.units > 0 ? (
-              <p className="nums mt-6 text-[15px] text-chrome">The prepaid balance is {cut.payment_needed.formatted} short. Buy a pack from the dashboard first.</p>
+              <p className="label mt-6">Buy a pack from the dashboard, then approve.</p>
             ) : (
-              <div className="mt-7 space-y-3">
+              <div className="mt-6 space-y-3">
                 {cut.options.map((o, i) => (
                   <button key={o.id} type="button" className={`btn w-full ${i === 0 ? "btn-chrome" : "btn-glass"}`} disabled={busy !== null} onClick={() => approve(o.id, o.limit.formatted)}>
                     {busy === o.id && <Spinner />}
-                    {o.id === "buffer" ? `${o.label}, with headroom` : o.label}
+                    {o.id === "buffer" ? `${o.limit.formatted} with headroom` : `Raise limit to ${o.limit.formatted}`}
                   </button>
                 ))}
-                <p className="nums pt-1 text-[13px] leading-snug text-steel">No card payment. This releases {cut.available_outside_tab.formatted} you already prepaid.</p>
+                <p className="label pt-1">No card payment. {cut.available_outside_tab.formatted} prepaid is available outside this tab.</p>
               </div>
             )}
           </div>
         )}
 
-        {loaded && state && !approved && !cut && (
-          <Message
-            title={tab ? "Nothing to approve" : "This tab is closed"}
-            text={tab ? `${tab.label} is running within its ${tab.limit.formatted} limit. This page will ask if a round is cut off.` : "It has been closed out, so there is nothing left to approve."}
-          />
-        )}
+        {loaded && state && !approved && !cut && <Message title={tab ? "Nothing to approve" : "Tab closed"} text={tab ? `Running within its ${tab.limit.formatted} limit.` : undefined} />}
 
-        {problem && state && <p role="alert" className="mt-5 text-[14px] text-chrome">{problem}</p>}
+        {problem && state && (
+          <p role="alert" className="mt-5 text-[14px] text-chrome">
+            {problem}
+          </p>
+        )}
       </Panel>
     </div>
   );
 }
 
-function Message({ title, text }: { title: string; text: string }) {
+function Message({ title, text }: { title: string; text?: string }) {
   return (
     <div className="rise mt-8">
       <h1 className="title text-[26px] text-chrome">{title}</h1>
-      <p className="nums mt-3 text-[16px] leading-relaxed text-silver">{text}</p>
+      {text && <p className="nums mt-3 text-[15px] leading-relaxed text-steel">{text}</p>}
     </div>
   );
 }
