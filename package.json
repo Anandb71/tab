@@ -1,10 +1,13 @@
 {
   "name": "tab",
   "version": "1.0.0",
-  "description": "**Authorization for usage-based billing.** Don't give your agent a credit card. Open it a tab.",
-  "main": "index.js",
+  "description": "Tab: spending limits for usage-priced AI work, on Stripe Billing.",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "tsx watch src/dev.ts",
+    "start": "tsx src/dev.ts",
+    "test": "tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "e2e": "tsx scripts/e2e.ts"
   },
   "repository": {
     "type": "git",
