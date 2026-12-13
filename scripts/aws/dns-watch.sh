@@ -1,7 +1,13 @@
 #!/bin/bash
-# Runs on the AWS host. Watches the domain's own nameserver and adds each hostname to Caddy
-# only once its record points here, so no certificate is requested for a name that cannot
-# be validated yet (failed attempts are rate-limited by the certificate authority).
+# Runs on the AWS host (systemd unit tab-dns, kept at /opt/tab/dns-watch.sh). Writes Caddy's
+# configuration. It watches the domain's own nameserver and adds each solistair.cv hostname only
+# once its record points here, so no certificate is requested for a name that cannot be validated
+# yet (failed attempts are rate-limited by the certificate authority).
+#
+# What is served:
+#   3-6-128-144.sslip.io, api.solistair.cv      the API
+#   web.3-6-128-144.sslip.io, solistair.cv      the site, with the API under /api on the same origin
+#   www.solistair.cv                            redirects to solistair.cv
 IP=3.6.128.144
 NS=ns1.hola.cv
 LAST="init"
@@ -12,26 +18,49 @@ while true; do
   done
   if [ "$LIVE" != "$LAST" ]; then
     API_HOSTS="3-6-128-144.sslip.io"
-    WEB_HOSTS="web.3-6-128-144.sslip.io"
+    EXTRA=""
     for h in $LIVE; do
       case "$h" in
-        api.*) API_HOSTS="$API_HOSTS, $h" ;;
-        *) WEB_HOSTS="$WEB_HOSTS, $h" ;;
+        api.solistair.cv) API_HOSTS="$API_HOSTS, $h" ;;
+        solistair.cv) EXTRA="$EXTRA
+solistair.cv {
+	import site /srv/web/apex
+}
+" ;;
+        www.solistair.cv) EXTRA="$EXTRA
+www.solistair.cv {
+	redir https://solistair.cv{uri}
+}
+" ;;
       esac
     done
     cat > /etc/caddy/Caddyfile <<EOF
+# Written by /opt/tab/dns-watch.sh. Change that script, not this file.
+(site) {
+	encode gzip
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8787
+	}
+	handle {
+		root * {args[0]}
+		@assets path /_next/static/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@pages not path /_next/static/*
+		header @pages Cache-Control "no-cache"
+		try_files {path} {path}.html {path}/index.html /index.html
+		file_server
+	}
+}
+
 $API_HOSTS {
 	encode gzip
 	reverse_proxy 127.0.0.1:8787
 }
 
-$WEB_HOSTS {
-	encode gzip
-	root * /srv/web/site
-	try_files {path} {path}.html {path}/index.html /index.html
-	file_server
+web.3-6-128-144.sslip.io {
+	import site /srv/web/site
 }
-
+$EXTRA
 # Plain HTTP on the bare address, for checks.
 http:// {
 	reverse_proxy 127.0.0.1:8787
@@ -44,7 +73,7 @@ EOF
       touch /var/lib/caddy/.fresh-account
       systemctl restart caddy && LAST="$LIVE"
     else
-      /usr/local/bin/caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile && LAST="$LIVE"
+      /usr/local/bin/caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile 2>/dev/null && LAST="$LIVE"
     fi
     echo "$(date -u +%H:%M:%S) hostnames live:${LIVE:- none}"
   fi

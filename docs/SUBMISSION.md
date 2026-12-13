@@ -8,7 +8,7 @@ Form: https://forms.gle/rwEJDsxkFMenJHqg6 · **closes 2:00 PM IST**. One submiss
 
 **Track:** tick all three (Usage-Based, Cross-Border, Micro-Transactions). Tab meters usage, sells to buyers abroad in their currency, and prices one action at half a cent.
 
-**Project link:** the deployed frontend URL (the API alone is https://api.solistair.cv).
+**Project link:** https://solistair.cv (if the domain is not resolving when you fill the form, use https://web.3-6-128-144.sslip.io: the same site on the same AWS server). The API alone is https://api.solistair.cv.
 
 ### Describe your project
 

@@ -8,6 +8,7 @@ Types for every response live in [`src/types.ts`](../src/types.ts). The file has
 
 - **Base URL (live):** `https://api.solistair.cv` (AWS Mumbai, Redis-backed, real Stripe sandbox, webhook registered). If that name does not resolve yet, the same server answers at **`https://3-6-128-144.sslip.io`**: use it now and switch later, nothing else changes. **Local:** `http://localhost:8787`.
 - State reads take about 50 to 100 ms from Bengaluru, so polling at the suggested `poll_ms` is cheap.
+- **Where the site is hosted:** whatever is in `web/` on `main` is built and served from the same AWS server at `https://solistair.cv` (and at `https://web.3-6-128-144.sslip.io`, which works without the domain), usually within a minute of a push. That build sets `NEXT_PUBLIC_SOLISTAIR_API_URL` to the site's own origin, where the API is also served under `/api`, so there is no cross-origin request and nothing to configure. A push that fails `next build` is not deployed; the previous build keeps serving.
 - Try it now: `GET https://api.solistair.cv/api/config`. A scripted run of the whole flow is in `scripts/e2e.ts` (`npx tsx scripts/e2e.ts https://api.solistair.cv`): it is the shortest working example of every call below.
 - JSON in, JSON out. CORS is open to any origin, so the frontend can live anywhere.
 - No login. An account id is an unguessable Stripe customer id (`cus_...`). Keep it in the URL or local storage.

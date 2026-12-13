@@ -6,7 +6,8 @@ Tab lets an AI company sell work by the fraction of a cent to customers abroad, 
 
 - Live API: **https://api.solistair.cv** (AWS EC2 in Mumbai behind Caddy, Upstash Redis, Stripe sandbox, webhook registered). The same server also answers at `https://3-6-128-144.sslip.io`, which works even before the domain's DNS record resolves.
 - Hosting is AWS only, through the CLI profile `arbor`, region `ap-south-1`. Not Vercel.
-- Frontend: built by the teammate. The backend owner does not touch frontend files or decide how anything looks. The contract is [docs/FRONTEND.md](docs/FRONTEND.md).
+- Frontend: built by the teammate in `web/`. The backend owner does not touch frontend files or decide how anything looks. The contract is [docs/FRONTEND.md](docs/FRONTEND.md).
+- Live site: **https://solistair.cv**, served by the same AWS host (`https://web.3-6-128-144.sslip.io` is the same build and works without the domain). Whatever is in `web/` on `main` is built and put there by `scripts/aws/web-watch.ps1` while that script is running on the backend owner's laptop; nothing under `web/` is changed. Each site address calls the API under `/api` on its own origin.
 - Form answers, demo script and judge questions: [docs/SUBMISSION.md](docs/SUBMISSION.md).
 
 ## The event (hard constraints)
@@ -43,9 +44,10 @@ npm run typecheck
 npx tsx scripts/e2e.ts https://api.solistair.cv   # whole flow against the live API (add: us|gb|sg, then "again" for a second tab)
 npx tsx scripts/webhook.ts https://api.solistair.cv   # re-register the webhook, saves the secret to .env
 pwsh scripts/aws/deploy.ps1                         # build the API into one file and put it on the AWS host
+pwsh scripts/aws/web-watch.ps1                      # keep the site on AWS in step with web/ on main (add -Once for a single deploy)
 ```
 
-AWS host: instance `i-017a12bd1d3032056` (t3.small, tag `app=tab`), Elastic IP `3.6.128.144` (also in `scripts/aws/host.txt`), security group `tab-api`, SSH key `~/.ssh/tab-api.pem` (SSH is open only to the address it was set up from). First-boot setup is `scripts/aws/user-data.sh`; the app runs as the systemd unit `tab`, Caddy as `caddy`.
+AWS host: instance `i-017a12bd1d3032056` (t3.small, tag `app=tab`), Elastic IP `3.6.128.144` (also in `scripts/aws/host.txt`), security group `tab-api`, SSH key `~/.ssh/tab-api.pem` (SSH is open only to the address it was set up from). First-boot setup is `scripts/aws/user-data.sh`; the app runs as the systemd unit `tab`, Caddy as `caddy`, and the unit `tab-dns` runs `scripts/aws/dns-watch.sh`, which writes Caddy's configuration and adds each `solistair.cv` hostname once its DNS record points at the host. `scripts/aws/web-release.sh` (on the host as `/opt/tab/web-release.sh`) switches the site to a new build. The domain's DNS is managed at hola.cv: A records for `@`, `api` and `www`, all to the Elastic IP.
 
 ## Where things are
 
