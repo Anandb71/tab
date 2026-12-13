@@ -1,0 +1,34 @@
+{
+  "name": "tab",
+  "version": "1.0.0",
+  "description": "**Authorization for usage-based billing.** Don't give your agent a credit card. Open it a tab.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Anandb71/tab.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/Anandb71/tab/issues"
+  },
+  "homepage": "https://github.com/Anandb71/tab#readme",
+  "private": "true",
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "@upstash/redis": "^1.41.1",
+    "dotenv": "^18.0.10",
+    "hono": "^5.0.2",
+    "stripe": "^23.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2"
+  }
+}

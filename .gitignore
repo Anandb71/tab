@@ -16,6 +16,9 @@ coverage/
 __pycache__/
 .venv/
 
+# local tooling
+.arbor/
+
 # logs and OS files
 *.log
 .DS_Store
