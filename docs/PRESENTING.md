@@ -57,9 +57,9 @@ Button names on the site may change a little (your teammate is still polishing).
 3. **Run the comparison ("Without a tab").** It shows the same job with no tab: both languages start, $4.00 is spent on a $3.00 budget, $1.00 over. This part is a simulation and the screen says so.
 4. **Open a tab at $3.00.** *What it means:* $3.00 of the $5.00 is now held for this job. The other $2.00 stays outside the tab.
 5. **Order two rounds: Spanish and French.** Spanish starts and the bar fills in about 6 seconds, with real translations appearing. French is **cut off**: it needs $2.00 and only $1.00 of room is left. Nothing was spent on French.
-6. **Approve.** Raise the limit to $4.00 (the other choice adds a little spare room). Or let a judge scan the QR code and approve on their phone. No card is charged again: it uses the $2.00 that was outside the tab. French starts and finishes.
+6. **Approve.** Two choices are offered: the exact limit needed ($4.00) or one with a little spare room ($4.50). Press **Approve** on the $4.00 one. Or let a judge scan the QR code and approve on their phone. No card is charged again: it uses the $2.00 that was outside the tab. French starts and finishes.
 7. **Close out.** The screen says "Settling on Stripe" for up to a minute. Stripe is adding up the usage. *Say:* "This wait is Stripe's counter catching up. That delay is why Stripe alone cannot stop overspending."
-8. **The check.** $4.00 used, **$0.00 due by card**, because it was paid from the credits bought at the start. Open the invoice: it is Stripe's own bill, showing the usage and the credits. $1.00 is left for the next job.
+8. **The check.** $4.00 used, **$0.00 due by card**, because it was paid from the credits bought at the start. A receipt lists each round. **Hosted invoice** opens Stripe's own bill, showing the usage and the credits. $1.00 is left for the next job.
 
 The "On Stripe" links on the page open the real records in Stripe's dashboard (customer, credits, usage counter, subscription, invoice). They only open in a browser that is signed in to our Stripe account.
 
@@ -137,7 +137,8 @@ Judges: Manish Shah (Stripe), Sonal Saldanha (3one4), Abhiram Tarimala (Lightspe
 ## 10. If something goes wrong on stage
 
 - **solistair.cv does not open:** use https://web.3-6-128-144.sslip.io. It is the same site on the same server.
-- **No time to wait for the bill:** open a buyer that is already finished and paid: https://web.3-6-128-144.sslip.io/?account=cus_VniqCEVUSlVCbK (keep it open in a second browser tab before you start).
+- **No time to wait for the bill:** open a buyer that is already finished and paid: https://solistair.cv/?account=cus_VniqCEVUSlVCbK (keep it open in a second browser tab before you start). On the spare address it is https://web.3-6-128-144.sslip.io/?account=cus_VniqCEVUSlVCbK.
+- **The page sits on a spinner:** reload it once. Your place is kept.
 - **The QR code does not work on the judge's phone:** approve on the laptop. Same result.
 - **The payment page is slow:** keep talking through section 2, or switch to the finished buyer.
 - **Wi-Fi dies:** use your phone's hotspot. Nothing runs on the laptop; it is all on the server.
