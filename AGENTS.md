@@ -4,7 +4,8 @@
 
 Tab lets an AI company sell work by the fraction of a cent to customers abroad, with a spending limit the customer sets and a decision made before the work starts. One line: **Don't give your agent a credit card. Open it a tab.** It is a product, not a feature: describe it that way.
 
-- Live API: **https://tab-api.vercel.app** (Vercel project `tab-api`, Upstash Redis, Stripe sandbox, webhook registered).
+- Live API: **https://api.solistair.cv** (AWS EC2 in Mumbai behind Caddy, Upstash Redis, Stripe sandbox, webhook registered). The same server also answers at `https://3-6-128-144.sslip.io`, which works even before the domain's DNS record resolves.
+- Hosting is AWS only, through the CLI profile `arbor`, region `ap-south-1`. Not Vercel.
 - Frontend: built by the teammate. The backend owner does not touch frontend files or decide how anything looks. The contract is [docs/FRONTEND.md](docs/FRONTEND.md).
 - Form answers, demo script and judge questions: [docs/SUBMISSION.md](docs/SUBMISSION.md).
 
@@ -26,7 +27,7 @@ Tab lets an AI company sell work by the fraction of a cent to customers abroad, 
 
 ## Working rules
 
-- Secrets live in `.env` (gitignored) and in Vercel's environment. Never print, commit or paste a key. Sandbox keys only.
+- Secrets live in `.env` (gitignored) and in `/opt/tab/.env` on the AWS host. Never print, commit or paste a key. Sandbox keys only.
 - Never fake the core (holds, cut-off, settlement). Mock only the edges and label them (`simulated: true`).
 - Claim only what the repo and the live URL can show.
 - Prefix every Stripe object name with "Tab" and tag it `metadata.app = "tab"`. Leave other objects in the sandbox alone.
@@ -39,10 +40,12 @@ Tab lets an AI company sell work by the fraction of a cent to customers abroad, 
 npm run dev                                         # API on http://localhost:8787
 npm test                                            # ledger and worker tests
 npm run typecheck
-npx tsx scripts/e2e.ts https://tab-api.vercel.app   # whole flow against the live API (add: us|gb|sg, then "again" for a second tab)
-npx tsx scripts/webhook.ts https://tab-api.vercel.app   # re-register the webhook, saves the secret to .env
-vercel deploy --prod --yes                          # deploy the API
+npx tsx scripts/e2e.ts https://api.solistair.cv   # whole flow against the live API (add: us|gb|sg, then "again" for a second tab)
+npx tsx scripts/webhook.ts https://api.solistair.cv   # re-register the webhook, saves the secret to .env
+pwsh scripts/aws/deploy.ps1                         # build the API into one file and put it on the AWS host
 ```
+
+AWS host: instance `i-017a12bd1d3032056` (t3.small, tag `app=tab`), Elastic IP `3.6.128.144` (also in `scripts/aws/host.txt`), security group `tab-api`, SSH key `~/.ssh/tab-api.pem` (SSH is open only to the address it was set up from). First-boot setup is `scripts/aws/user-data.sh`; the app runs as the systemd unit `tab`, Caddy as `caddy`.
 
 ## Where things are
 

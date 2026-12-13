@@ -8,7 +8,7 @@ Form: https://forms.gle/rwEJDsxkFMenJHqg6 · **closes 2:00 PM IST**. One submiss
 
 **Track:** tick all three (Usage-Based, Cross-Border, Micro-Transactions). Tab meters usage, sells to buyers abroad in their currency, and prices one action at half a cent.
 
-**Project link:** the deployed frontend URL (the API alone is https://tab-api.vercel.app).
+**Project link:** the deployed frontend URL (the API alone is https://api.solistair.cv).
 
 ### Describe your project
 

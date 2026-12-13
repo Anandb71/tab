@@ -2,12 +2,13 @@
 
 This is the contract between the Tab backend and whatever frontend sits on top of it. It says what you can call and what comes back. It says nothing about how anything should look: that is yours.
 
-Types for every response live in [`src/types.ts`](../src/types.ts). The file has no runtime code, so you can import or copy it.
+Types for every response live in [`src/types.ts`](../src/types.ts). The file has no runtime code, so you can import or copy it. [`docs/tab-client.ts`](tab-client.ts) is a ready-made typed `fetch` wrapper for every call below, with a `watch()` that polls for you. It has no UI and no dependencies: copy it or ignore it.
 
 ## Basics
 
-- **Base URL (live):** `https://tab-api.vercel.app` (Redis-backed, real Stripe sandbox, webhook registered). **Local:** `http://localhost:8787`.
-- Try it now: `GET https://tab-api.vercel.app/api/config`. A scripted run of the whole flow is in `scripts/e2e.ts` (`npx tsx scripts/e2e.ts https://tab-api.vercel.app`): it is the shortest working example of every call below.
+- **Base URL (live):** `https://api.solistair.cv` (AWS Mumbai, Redis-backed, real Stripe sandbox, webhook registered). If that name does not resolve yet, the same server answers at **`https://3-6-128-144.sslip.io`**: use it now and switch later, nothing else changes. **Local:** `http://localhost:8787`.
+- State reads take about 50 to 100 ms from Bengaluru, so polling at the suggested `poll_ms` is cheap.
+- Try it now: `GET https://api.solistair.cv/api/config`. A scripted run of the whole flow is in `scripts/e2e.ts` (`npx tsx scripts/e2e.ts https://api.solistair.cv`): it is the shortest working example of every call below.
 - JSON in, JSON out. CORS is open to any origin, so the frontend can live anywhere.
 - No login. An account id is an unguessable Stripe customer id (`cus_...`). Keep it in the URL or local storage.
 - Everything runs in the Stripe sandbox. Only Stripe's test cards work.

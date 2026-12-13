@@ -4,7 +4,7 @@
 
 Tab lets an AI company sell work by the fraction of a cent to customers abroad, with a spending limit the customer sets and a decision made *before* the work starts. It runs on Stripe Billing, with no second billing system.
 
-Live API: **https://tab-api.vercel.app** · Built at Make it Count · Bengaluru (Stripe × The Product Folks), 13 December 2026.
+Live API: **https://api.solistair.cv** (hosted on AWS in Mumbai) · Built at Make it Count · Bengaluru (Stripe × The Product Folks), 13 December 2026.
 
 ## The problem: payment is not permission
 
@@ -79,7 +79,7 @@ Why this is more than a feature: every product sold by usage needs this ledger, 
 npm install
 npm run dev                                         # API on http://localhost:8787
 npm test                                            # ledger and worker tests
-npx tsx scripts/e2e.ts https://tab-api.vercel.app   # the whole flow against the live API
+npx tsx scripts/e2e.ts https://api.solistair.cv   # the whole flow against the live API
 ```
 
 `.env` needs a Stripe sandbox key (`STRIPE_SECRET_KEY`). Optional: `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (state survives restarts), `OPENAI_API_KEY` (a live model does the work), `STRIPE_WEBHOOK_SECRET` (written by `scripts/webhook.ts`).

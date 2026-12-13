@@ -19,9 +19,11 @@ const stripe = new Stripe(key);
 const url = `${base}/api/webhooks/stripe`;
 
 // The signing secret is only shown when an endpoint is created, so an older endpoint of ours for the same URL is replaced.
+// An optional second argument names an older host of ours whose endpoint should go too.
+const retired = process.argv[3] ? `${process.argv[3].replace(/\/+$/, "")}/api/webhooks/stripe` : "";
 const existing = await stripe.webhookEndpoints.list({ limit: 100 });
 for (const ep of existing.data) {
-  if (ep.url === url && ep.metadata?.app === "tab") {
+  if ((ep.url === url || ep.url === retired) && ep.metadata?.app === "tab") {
     await stripe.webhookEndpoints.del(ep.id);
     console.log(`Replaced our earlier endpoint ${ep.id}.`);
   }
