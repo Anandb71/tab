@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Space } from "./Space";
 import { Gauge } from "./Gauge";
+import { LiquidGlass } from "./LiquidGlass";
 import { BuyPack, CutOff, OpenTab, OrderRounds, Settling, TheCheck, Welcome } from "./Stages";
 import { Out, Panel, Pill, Spinner, useTween } from "./ui";
 import { forcePreview } from "@/lib/api";
@@ -109,7 +110,7 @@ export function Console() {
 function Header({ ctl, step, profile, preview }: { ctl: AccountController; step: number; profile?: BuyerProfile; preview: boolean }) {
   return (
     <header className="sticky top-3 z-20 pt-3">
-      <div className="glass flex items-center justify-between gap-4 !rounded-full px-5 py-2.5 sm:px-6">
+      <LiquidGlass className="flex items-center justify-between gap-4 px-5 py-2.5 sm:px-6">
         <div className="flex items-center gap-6">
           <span className="chrome-text text-[16px] font-semibold tracking-[0.16em] [font-stretch:120%]">SOLISTAIR</span>
           <ol className="hidden items-center gap-1 md:flex" aria-label="Progress">
@@ -139,7 +140,7 @@ function Header({ ctl, step, profile, preview }: { ctl: AccountController; step:
             </button>
           )}
         </div>
-      </div>
+      </LiquidGlass>
     </header>
   );
 }
