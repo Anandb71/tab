@@ -17,7 +17,7 @@
 
 /* Flat and nearly clear: a faint neutral tint over the frosted page. */
 .liquid.liquid-live {
-  background: rgb(18 18 20 / 0.4);
+  background: rgb(22 22 24 / 0.26);
   box-shadow:
     0 0 0 0.5px rgb(0 0 0 / 0.45),
     0 2px 6px rgb(0 0 0 / 0.22),

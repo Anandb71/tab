@@ -124,8 +124,8 @@ export function OpenTab({ state, config, ctl }: { state: AccountState; config: T
   const lastFunding = state.funding[state.funding.length - 1];
 
   return (
-    <div className="rise grid gap-x-16 gap-y-10 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <div>
+    <div className="rise grid grid-cols-[minmax(0,1fr)] gap-x-16 gap-y-10 [&_dd]:min-w-0 [&_dd]:break-all 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="min-w-0">
         <h1 className={H1}>Open a tab</h1>
         <p className="label mt-3">Spending limit for {config.job.title}</p>
 
@@ -209,7 +209,7 @@ export function OrderRounds({ tab, config, profile, ctl, compact = false }: { ta
             <th className={`${TH} text-right`}>{cap(unit)}s</th>
             {!compact && <th className={`${TH} text-right max-sm:hidden`}>Rate</th>}
             <th className={`${TH} text-right`}>Cost</th>
-            <th className={`${TH} pl-4 text-right`}>Status</th>
+            <th className={`${TH} pl-3 text-right`}>Status</th>
           </tr>
         </thead>
         <tbody>
@@ -238,7 +238,7 @@ export function OrderRounds({ tab, config, profile, ctl, compact = false }: { ta
                 <td className={`${TD} text-right`}>{units(r.units)}</td>
                 {!compact && <td className={`${TD} text-right text-steel max-sm:hidden`}>{profile.unit_price.formatted}</td>}
                 <td className={`${TD} text-right text-chrome`}>{money(r.units, profile).formatted}</td>
-                <td className={`py-3 pl-4 text-right text-[12px] ${status === "Cut off" ? "text-chrome" : "text-steel"}`}>{status}</td>
+                <td className={`whitespace-nowrap py-3 pl-3 text-right text-[12px] ${status === "Cut off" ? "text-chrome" : "text-steel"}`}>{status}</td>
               </tr>
             );
           })}
@@ -294,12 +294,9 @@ export function CutOff({ tab, profile, ctl, onBuyPack, approveUrl }: { tab: Tab;
   return (
     <div className="rise grid gap-x-12 gap-y-8 md:grid-cols-[minmax(0,1fr)_auto]">
       <div className="min-w-0">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h2 className={H2}>
-            {name} {c.round_label.includes(",") ? "are" : "is"} cut off
-          </h2>
-          <span className="mono text-[12px] text-steel">tab v{tab.version}</span>
-        </div>
+        <h2 className={H2}>
+          {name} {c.round_label.includes(",") ? "are" : "is"} cut off
+        </h2>
 
         <dl className="mt-5 grid grid-cols-3 gap-4 border-y border-white/12 py-4">
           {[
@@ -329,34 +326,26 @@ export function CutOff({ tab, profile, ctl, onBuyPack, approveUrl }: { tab: Tab;
           </>
         ) : (
           <>
-            <table className="mt-4 w-full border-collapse">
-              <thead>
-                <tr className="border-b border-white/12">
-                  <th className={TH}>Choice</th>
-                  <th className={`${TH} text-right`}>New limit</th>
-                  <th className={`${TH} text-right max-sm:hidden`}>Room after</th>
-                  <th className={`${TH} text-right`}>
-                    <span className="sr-only">Action</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {c.options.map((o, i) => (
-                  <tr key={o.id} className="border-b border-white/8">
-                    <td className="py-3 text-[14px] text-chrome">{o.id === "buffer" ? "With headroom" : "Exact"}</td>
-                    <td className={`${TD} text-right text-chrome`}>{o.limit.formatted}</td>
-                    <td className={`${TD} text-right max-sm:hidden`}>{money(Math.max(0, o.limit.units - (tab.limit.units - c.room.units) - c.needed.units), profile).formatted}</td>
-                    <td className="py-2 pl-3 text-right">
-                      <button type="button" className={`btn min-h-11 ${i === 0 ? "btn-chrome" : "btn-glass"}`} disabled={ctl.busy !== null} onClick={() => ctl.approve({ option: o.id, version: tab.version })}>
-                        <Busy on={ctl.busy === "approve" && i === 0}>Approve</Busy>
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <ul className="mt-4">
+              {c.options.map((o, i) => (
+                <li key={o.id} className="flex items-center justify-between gap-4 border-b border-white/8 py-3">
+                  <div className="min-w-0">
+                    <div className="text-[14px] text-chrome">{o.id === "buffer" ? "With headroom" : "Exact"}</div>
+                    <div className="nums mt-0.5 flex flex-wrap gap-x-3 text-[13px] text-steel">
+                      <span className="whitespace-nowrap">
+                        Limit <span className="text-chrome">{o.limit.formatted}</span>
+                      </span>
+                      <span className="whitespace-nowrap">Room after {money(Math.max(0, o.limit.units - (tab.limit.units - c.room.units) - c.needed.units), profile).formatted}</span>
+                    </div>
+                  </div>
+                  <button type="button" className={`btn min-h-11 min-w-[6.5rem] shrink-0 ${i === 0 ? "btn-chrome" : "btn-glass"}`} disabled={ctl.busy !== null} onClick={() => ctl.approve({ option: o.id, version: tab.version })}>
+                    <Busy on={ctl.busy === "approve" && i === 0}>Approve</Busy>
+                  </button>
+                </li>
+              ))}
+            </ul>
             <p className="nums mt-3 text-[13px] text-steel">
-              Current limit {tab.limit.formatted}. No card is charged: approval draws on {c.available_outside_tab.formatted} already prepaid.
+              Current limit {tab.limit.formatted}, tab version {tab.version}. No card is charged: approval draws on {c.available_outside_tab.formatted} already prepaid.
             </p>
           </>
         )}
@@ -449,19 +438,23 @@ export function TheCheck({ tab, profile, unitLabel, onNext, preview }: { tab: Ta
           ]}
         />
 
-        <div className="mt-8 flex flex-wrap items-center gap-3">
+        <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
           <button type="button" className="btn btn-chrome min-h-11" onClick={onNext}>
             Open another tab
           </button>
-          {invoice?.hosted_url && (
-            <a className="btn btn-glass min-h-11" href={invoice.hosted_url} target="_blank" rel="noreferrer">
-              Hosted invoice
-            </a>
-          )}
-          {invoice?.pdf_url && (
-            <a className="btn btn-glass min-h-11" href={invoice.pdf_url} target="_blank" rel="noreferrer">
-              PDF
-            </a>
+          {(invoice?.hosted_url || invoice?.pdf_url) && (
+            <span className="flex items-center gap-5 whitespace-nowrap text-[14px]">
+              {invoice?.hosted_url && (
+                <a className="link inline-flex min-h-11 items-center" href={invoice.hosted_url} target="_blank" rel="noreferrer">
+                  Hosted invoice
+                </a>
+              )}
+              {invoice?.pdf_url && (
+                <a className="link inline-flex min-h-11 items-center" href={invoice.pdf_url} target="_blank" rel="noreferrer">
+                  PDF
+                </a>
+              )}
+            </span>
           )}
         </div>
         {c.status === "failed" && <p className="mt-5 text-[14px] text-chrome">Settlement failed: {c.error ?? "Stripe did not finalize the invoice."}</p>}

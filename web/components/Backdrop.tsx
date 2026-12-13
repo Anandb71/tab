@@ -4,53 +4,67 @@ import { useEffect, useRef } from "react";
 
 const VERT = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
 
-// A sheet of dark silk lit from above and slightly right of centre. Folds are layered
-// sines in a slowly warped space (no lattice noise, so nothing repeats or crawls).
-// Light falls off with distance from the source; a broad secondary fold drifts across.
+// Dark silk lit from above, slightly right of centre.
+// A warped height field of large soft folds is shaded as a surface: its normal is taken
+// from the field's slope, a key light gives diffuse form and a tight specular sheen on the
+// crests, and troughs fall to black. The result is then confined to a light pool at the
+// top of the page so the lower page stays dark enough for text.
+// Output is written straight to an opaque canvas (alpha:false, no blending, no gamma
+// step), so the 8-bit value on screen is exactly lum * 255: brightness is deterministic.
 const FRAG = `
 precision highp float;
 uniform vec2 uRes;
 uniform float uTime;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float field(vec2 q, float t){
+  q += 0.38 * vec2(sin(q.y * 1.25 + t * 0.71), sin(q.x * 1.05 - t * 0.53));
+  q += 0.17 * vec2(sin(q.y * 2.3 - t * 0.47 + 1.3), sin(q.x * 1.9 + t * 0.41 + 2.1));
+  return 0.62 * sin(q.x * 2.1 + q.y * 0.85 + t * 0.83)
+       + 0.40 * sin(-q.x * 0.75 + q.y * 1.95 - t * 0.61 + 1.7)
+       + 0.14 * sin(q.x * 3.9 - q.y * 1.4 + t * 1.07 + 0.4);
+}
 void main(){
   vec2 uv = gl_FragCoord.xy / uRes;
-  float aspect = uRes.x / uRes.y;
-  // Fold space is scaled by the shorter side so folds keep their shape on any screen.
-  vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / min(uRes.x, uRes.y);
-  float t = uTime * 0.05;
+  float m = min(uRes.x, uRes.y);
+  // Fold space in units of the shorter side, so folds keep their shape on any screen.
+  vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / m;
+  float t = uTime * 0.13;
 
-  vec2 q = p * 1.15;
-  q += 0.42 * vec2(sin(q.y * 1.6 + t * 1.3), sin(q.x * 1.2 - t * 1.0));
-  q += 0.22 * vec2(sin(q.y * 2.7 - t * 0.9 + 1.3), sin(q.x * 2.1 + t * 0.8 + 2.1));
+  vec2 q = p * 4.2;
+  float e = 0.004;
+  float h  = field(q, t);
+  float hx = field(q + vec2(e, 0.0), t);
+  float hy = field(q + vec2(0.0, e), t);
+  vec3 n = normalize(vec3(-(hx - h) / e * 0.8, -(hy - h) / e * 0.8, 1.0));
 
-  // Two families of folds crossing at a shallow angle; pow sharpens crests into sheen.
-  float f1 = 0.5 + 0.5 * sin(q.x * 2.3 + q.y * 1.1 + t * 2.2);
-  float f2 = 0.5 + 0.5 * sin(-q.x * 1.2 + q.y * 2.4 - t * 1.6 + 1.7);
-  float silk = 0.55 * pow(f1, 1.7) + 0.45 * pow(f2, 2.4);
-  silk = 0.08 + 0.92 * silk;
+  // Grazing key light from above right: slopes facing it catch light, the rest fall dark.
+  vec3 L = normalize(vec3(-0.3, 0.9, 0.38));
+  vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
+  float diff = max(dot(n, L), 0.0);
+  float spec = pow(max(dot(n, H), 0.0), 18.0);
+  float crest = smoothstep(-1.1, 1.0, h);
+  float lit = smoothstep(0.12, 0.72, diff);
+  float fold = clamp(0.04 + 0.85 * lit * (0.45 + 0.55 * crest) + 0.4 * spec * crest, 0.0, 1.0);
 
-  // Light source above the page, slightly right of centre, drifting a little.
-  vec2 src = vec2(0.58 + 0.04 * sin(t * 0.7), 1.12);
-  vec2 d = (uv - src) * vec2(min(aspect, 1.6) * 0.55, 1.45);
-  float r = length(d);
-  float key = exp(-r * r * 5.0);
-  float tail = exp(-r * 3.2);
-
-  // A broad secondary fold of light travelling slowly across the page.
-  float sx = p.x - 0.9 * sin(t * 0.55) + 0.35 * p.y;
-  float sweep = exp(-sx * sx * 3.5) * smoothstep(-0.2, 1.0, uv.y);
-
-  float lum = key * (0.06 + 0.30 * silk)
-            + tail * 0.07 * silk
-            + sweep * 0.075 * silk * (0.4 + 0.6 * uv.y);
-
-  lum *= 1.9;
+  // Light pool: a placed source above the page, a little right of centre, breathing slowly.
+  float d = 1.0 - uv.y;
+  float hxo = (gl_FragCoord.x - (0.57 + 0.05 * sin(uTime * 0.05)) * uRes.x) / max(uRes.x, 1.2 * uRes.y);
+  float side = exp(-hxo * hxo * 4.5);
+  float core = exp(-d * d / 0.06) * (0.5 + 0.5 * side);
+  float tail = 0.35 * exp(-d * 4.0) * (0.6 + 0.4 * side);
+  float breathe = 0.9 + 0.1 * sin(uTime * 0.21);
+  float lum = 0.52 * fold * (core + tail) / 1.35 * breathe;
+  // Soft shoulder: crests top out near 0.31, so text over the light stays readable.
+  lum = lum / (1.0 + 0.9 * lum);
 
   // Triangular dither, about one 8-bit step, kills banding in the long falloff.
-  float n = hash(gl_FragCoord.xy + fract(uTime * 7.0)) + hash(gl_FragCoord.yx * 1.37 + fract(uTime * 3.0)) - 1.0;
-  lum += n / 255.0;
+  float r = hash(gl_FragCoord.xy + fract(uTime * 7.0)) + hash(gl_FragCoord.yx * 1.37 + fract(uTime * 3.0)) - 1.0;
+  lum += r / 255.0;
   gl_FragColor = vec4(vec3(0.882, 0.910, 0.961) * max(lum, 0.0), 1.0);
 }`;
+
+const FALLBACK =
+  "radial-gradient(70% 35% at 57% -4%, rgb(225 232 245 / 0.22), rgb(225 232 245 / 0.05) 55%, transparent 85%), #000";
 
 /**
  * The page background: dark silk lit from above, folding slowly. Monochrome, no stars.
@@ -63,10 +77,15 @@ export function Backdrop() {
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
-    const gl = canvas.getContext("webgl", { antialias: false, alpha: false, powerPreference: "low-power" });
+    const gl = canvas.getContext("webgl", {
+      antialias: false,
+      alpha: false,
+      premultipliedAlpha: false,
+      preserveDrawingBuffer: false,
+      powerPreference: "low-power",
+    });
     if (!gl) {
-      canvas.style.background =
-        "radial-gradient(90% 55% at 58% -8%, rgb(225 232 245 / 0.28), rgb(225 232 245 / 0.06) 55%, transparent 80%), #000";
+      canvas.style.background = FALLBACK;
       return;
     }
 
@@ -81,11 +100,12 @@ export function Backdrop() {
     gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG));
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-      canvas.style.background =
-        "radial-gradient(90% 55% at 58% -8%, rgb(225 232 245 / 0.28), rgb(225 232 245 / 0.06) 55%, transparent 80%), #000";
+      canvas.style.background = FALLBACK;
       return;
     }
     gl.useProgram(prog);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.DITHER);
 
     const buf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -98,14 +118,17 @@ export function Backdrop() {
 
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     // The light is soft, so it is drawn at a fraction of the screen and scaled up.
-    const density = 0.4;
+    // Capped in pixels so a 4K screen costs no more than a laptop.
     let raf = 0;
     let last = 0;
     const t0 = performance.now();
 
     const draw = () => {
-      const w = Math.max(1, Math.floor(canvas.clientWidth * density));
-      const h = Math.max(1, Math.floor(canvas.clientHeight * density));
+      const cw = canvas.clientWidth;
+      const ch = canvas.clientHeight;
+      const density = Math.min(0.5, 900 / Math.max(cw, ch, 1));
+      const w = Math.max(1, Math.floor(cw * density));
+      const h = Math.max(1, Math.floor(ch * density));
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;

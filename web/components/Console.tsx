@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Backdrop } from "./Backdrop";
 import { Gauge } from "./Gauge";
 import { Header } from "./Header";
-import { BuyPack, CutOff, OpenTab, OrderRounds, Settling, TheCheck, Welcome } from "./Stages";
+import { BuyPack, CutOff, OpenTab, OrderRounds, Settling, TheCheck } from "./Stages";
+import { Welcome } from "./Welcome";
 import { Facts, Out, Panel, Pill, Spinner, useTween } from "./ui";
 import { forcePreview } from "@/lib/api";
 import type { NaiveRun, TabConfig } from "@/lib/contract";
@@ -47,7 +48,7 @@ export function Console() {
     <div className="relative min-h-screen overflow-x-clip">
       <Backdrop />
 
-      <div className="relative mx-auto max-w-[1880px] px-4 pb-24 sm:px-8 xl:px-14 2xl:px-20">
+      <div className="relative mx-auto max-w-[1880px] px-4 pb-24 sm:px-8 xl:px-14 2xl:px-20 min-[2400px]:[zoom:1.3] min-[3200px]:[zoom:1.9]">
         <Header ctl={ctl} step={STEP_OF[stage]} profile={profile} preview={preview} />
 
         {!ctl.ready && (
@@ -59,7 +60,7 @@ export function Console() {
         {ctl.ready && ctl.unreachable && <Unreachable message={ctl.unreachable} />}
 
         {ctl.ready && !ctl.unreachable && config && (
-          <main className={`mt-10 grid grid-cols-[minmax(0,1fr)] gap-x-12 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px] 2xl:mt-14 2xl:grid-cols-[minmax(0,1fr)_460px] 2xl:gap-x-20 ${stage === "welcome" ? "lg:min-h-[calc(100dvh-13rem)] lg:items-center" : ""}`}>
+          <main className={`mt-10 grid grid-cols-[minmax(0,1fr)] gap-x-12 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px] 2xl:mt-14 2xl:grid-cols-[minmax(0,1fr)_460px] 2xl:gap-x-20 ${stage === "welcome" ? "lg:max-[2399px]:min-h-[calc(100dvh-13rem)] lg:items-center min-[2400px]:max-[3199px]:min-h-[calc(100dvh/1.3-13rem)] min-[3200px]:min-h-[calc(100dvh/1.9-13rem)]" : ""}`}>
             <div className="min-w-0">
               {ctl.notice && (
                 <div role="status" className={`rise mb-2 flex items-start justify-between gap-4 border-l-2 py-1 pl-4 text-[15px] ${ctl.notice.tone === "problem" ? "border-chrome text-chrome" : "border-white/30 text-silver"}`}>
@@ -81,6 +82,7 @@ export function Console() {
               </Panel>
 
               {tab && tab.rounds.length > 0 && <Rounds tab={tab} unitLabel={config.job.unit_label} />}
+              {stage === "check" && state && state.history[0] && state.history[0].rounds.length > 0 && <Rounds tab={state.history[0]} unitLabel={config.job.unit_label} />}
               {state && profile && <Compare config={config} profile={profile} ctl={ctl} tab={tab ?? state.history[0] ?? null} />}
             </div>
 
@@ -166,9 +168,22 @@ function TabHero({ tab, profile, config, ctl, stage, onBuyPack }: { tab: Tab; pr
       <div className="row-rule mt-9 pt-8">
         {stage === "order" && <OrderRounds tab={tab} config={config} profile={profile} ctl={ctl} />}
         {stage === "pouring" && (
-          <p className="nums text-[15px] text-steel" aria-live="polite">
-            {running.map((r) => r.label).join(" and ")} in progress, metered at {profile.unit_price.formatted} per {config.job.unit_label}.
-          </p>
+          <ul className="space-y-2" aria-live="polite">
+            {running.map((r) => (
+              <li key={r.key} className="nums flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[15px]">
+                <span className="flex items-center gap-2 font-semibold text-chrome">
+                  {r.state === "running" && <Spinner />}
+                  {r.label}
+                </span>
+                <span className="text-silver">
+                  {units(r.done.units)} of {units(r.max.units)} {config.job.unit_label}s
+                </span>
+                <span className="text-steel">
+                  {profile.unit_price.formatted} per {config.job.unit_label}
+                </span>
+              </li>
+            ))}
+          </ul>
         )}
         {stage === "cut_off" && <CutOff tab={tab} profile={profile} ctl={ctl} onBuyPack={onBuyPack} approveUrl={approveUrl} />}
         {stage === "settling" && <Settling tab={tab} />}
@@ -211,23 +226,25 @@ function Rounds({ tab, unitLabel }: { tab: Tab; unitLabel: string }) {
           const ratio = r.max.units ? r.done.units / r.max.units : 0;
           const latest = r.sample[r.sample.length - 1];
           return (
-            <li key={r.key} className="row-rule py-4 first:border-t-0">
+            <li key={r.key} className="row-rule py-3.5 first:border-t-0">
               <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
                 <div className="flex items-baseline gap-3">
                   <span className="text-[16px] font-semibold tracking-[-0.02em] text-chrome">{r.label}</span>
                   <span className={`text-[13px] ${r.state === "cut_off" ? "text-chrome" : "text-steel"}`}>{ROUND_WORD[r.state]}</span>
                 </div>
-                <div className="nums text-[14px] text-steel">
-                  {units(r.done.units)} of {units(r.max.units)} {unitLabel}s
-                  <span className="ml-4 text-chrome">{r.state === "cut_off" ? `${r.max.formatted} not reserved` : r.done.formatted}</span>
+                <div className="nums ml-auto flex flex-wrap items-baseline justify-end gap-x-4 text-right text-[14px] text-steel">
+                  <span>
+                    {units(r.done.units)} of {units(r.max.units)} {unitLabel}s
+                  </span>
+                  <span className="text-chrome">{r.state === "cut_off" ? `${r.max.formatted} not reserved` : r.done.formatted}</span>
                 </div>
               </div>
-              <div className={`mt-3 h-1 overflow-hidden rounded-full ${r.state === "cut_off" ? "refused-fill" : "bg-white/8"}`}>
+              <div className={`mt-2.5 h-1 overflow-hidden rounded-full ${r.state === "cut_off" ? "refused-fill" : "bg-white/8"}`}>
                 <div className="h-full rounded-full bg-chrome transition-[width] duration-300 ease-linear" style={{ width: `${ratio * 100}%` }} />
               </div>
-              <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 text-[13px] text-steel">
+              <div className="mt-2.5 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 text-[13px] text-steel">
                 {latest ? (
-                  <p className="min-w-0 truncate">
+                  <p className="min-w-0 max-w-full flex-1 truncate">
                     <span className="mono">{latest.sku}</span>
                     <span className="mx-2">{latest.source}</span>
                     <span className="text-silver">{latest.output}</span>
@@ -235,7 +252,7 @@ function Rounds({ tab, unitLabel }: { tab: Tab; unitLabel: string }) {
                 ) : (
                   <span>{r.state === "cut_off" ? "Not started. Nothing spent." : ""}</span>
                 )}
-                <span className="flex shrink-0 gap-x-4">
+                <span className="ml-auto flex shrink-0 flex-wrap justify-end gap-x-4">
                   {r.simulated && r.starts > 0 && <span>Simulated workload</span>}
                   {r.stripe_meter_event && <span>Metered on Stripe <span className="mono">{clock(r.stripe_meter_event.sent_at)}</span></span>}
                 </span>
@@ -258,8 +275,9 @@ function Balance({ state, onBuy, busy, canBuy }: { state: AccountState; onBuy: (
   const available = useTween(b.available.units);
   return (
     <Panel label="Balance">
-      <h2 className="label">Available to authorize</h2>
-      <div className="figure mt-2 text-[40px] text-chrome">{money(Math.round(available), profile).formatted}</div>
+      <h2 className="title text-[17px] text-chrome">Balance</h2>
+      <div className="label mt-3">Available to authorize</div>
+      <div className="figure mt-1 text-[40px] text-chrome">{money(Math.round(available), profile).formatted}</div>
       <Facts
         className="mt-5"
         rows={[
@@ -300,7 +318,7 @@ function OnStripe({ state, preview }: { state: AccountState; preview: boolean })
         {rows.map(([name, id, href]) => (
           <div key={name}>
             <dt className="shrink-0">{name}</dt>
-            <dd className="truncate">
+            <dd className="min-w-0 flex-1 truncate">
               <Out href={href || undefined}>{id}</Out>
             </dd>
           </div>
@@ -336,18 +354,17 @@ function Feed({ feed }: { feed: FeedEvent[] }) {
       {feed.length === 0 ? (
         <p className="label mt-4">No events yet.</p>
       ) : (
-        <ol className="no-scrollbar mt-4 max-h-[460px] space-y-3 overflow-y-auto">
+        <ol className="no-scrollbar mt-4 max-h-[460px] overflow-y-auto pb-10 [mask-image:linear-gradient(to_bottom,#000_85%,transparent)] 2xl:max-h-[680px]">
           {feed.map((e) => (
-            <li key={e.id} className="flex gap-3">
+            <li key={e.id} className="row-rule flex gap-3 py-2.5 first:border-t-0 first:pt-0">
+              <span className="mono w-[4.5rem] shrink-0 text-[11px] leading-[18px] text-steel">{clock(e.at)}</span>
               <SourceMark source={e.source} />
               <div className="min-w-0 flex-1">
                 <p className="break-words text-[13px] leading-snug text-silver">
                   <span className="sr-only">{SOURCE_WORD[e.source]}: </span>
                   {e.message}
                 </p>
-                <p className="mono mt-1 text-[11px] text-steel">
-                  {clock(e.at)} <span className="ml-1.5">{e.type}</span>
-                </p>
+                <p className="mono mt-0.5 truncate text-[10.5px] text-steel">{e.type}</p>
               </div>
             </li>
           ))}

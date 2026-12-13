@@ -8,7 +8,9 @@ export const STEPS = ["Pack", "Tab", "Rounds", "Check"];
 
 /** The bar that floats over the page: wordmark, progress, buyer, and the way back to the start. */
 export function Header({ ctl, step, profile, preview }: { ctl: AccountController; step: number; profile?: BuyerProfile; preview: boolean }) {
-  const current = Math.max(0, Math.min(step, STEPS.length - 1));
+  // Before the first step (the welcome screen) no step is current.
+  const current = step < 0 ? -1 : Math.min(step, STEPS.length - 1);
+  const stepLabel = current < 0 ? "Not started" : `Step ${current + 1} of ${STEPS.length}: ${STEPS[current]}`;
   return (
     <header className="sticky top-3 z-20 pt-3">
       <LiquidGlass className="flex h-[52px] items-center justify-between gap-3 overflow-hidden pl-5 pr-2 text-[13px] leading-none sm:pl-6">
@@ -31,13 +33,13 @@ export function Header({ ctl, step, profile, preview }: { ctl: AccountController
           </ol>
 
           {/* Narrow screens: four ticks and the current step's name. */}
-          <div className="hidden items-center gap-2.5 min-[400px]:flex lg:hidden" aria-label={`Step ${current + 1} of ${STEPS.length}: ${STEPS[current]}`} role="img">
+          <div className="hidden items-center gap-2.5 min-[520px]:flex lg:hidden" aria-label={stepLabel} role="img">
             <span className="flex items-center gap-[3px]">
               {STEPS.map((s, i) => (
                 <span key={s} className={`h-[3px] w-3 rounded-full ${i <= current ? "bg-chrome" : "bg-white/20"}`} />
               ))}
             </span>
-            <span className="hidden whitespace-nowrap font-medium text-silver sm:inline">{STEPS[current]}</span>
+            {current >= 0 && <span className="hidden whitespace-nowrap font-medium text-silver sm:inline">{STEPS[current]}</span>}
           </div>
         </div>
 
@@ -56,8 +58,14 @@ export function Header({ ctl, step, profile, preview }: { ctl: AccountController
               {preview ? "Preview data" : "Stripe sandbox"}
             </span>
           )}
+          {ctl.mode && (
+            <span className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap text-[12px] font-medium text-silver min-[375px]:inline-flex md:hidden">
+              <span className={`h-1.5 w-1.5 rounded-full ${preview ? "bg-steel" : "bg-chrome"}`} />
+              {preview ? "Preview" : "Sandbox"}
+            </span>
+          )}
           {profile && (
-            <button type="button" className="btn btn-glass !min-h-9 h-9 shrink-0 !px-4 !text-[13px]" onClick={ctl.startOver}>
+            <button type="button" className="btn btn-glass !min-h-10 h-10 shrink-0 sm:!min-h-9 sm:h-9 !px-4 !text-[13px]" onClick={ctl.startOver}>
               Start over
             </button>
           )}

@@ -27,25 +27,25 @@ import { useEffect, useId, useRef, useState } from "react";
 // Cauchy coefficients. Crown glass has B near 0.004 um^2; this is more dispersive so the
 // spectrum is visible on a rim a few pixels deep, while staying a fringe, not a rainbow.
 const CAUCHY_A = 1.45;
-const CAUCHY_B = 0.03;
+const CAUCHY_B = 0.05;
 const WAVELENGTH_UM = { r: 0.64, g: 0.54, b: 0.46 };
 const indexAt = (um: number) => CAUCHY_A + CAUCHY_B / (um * um);
 const N = { r: indexAt(WAVELENGTH_UM.r), g: indexAt(WAVELENGTH_UM.g), b: indexAt(WAVELENGTH_UM.b) };
 
 /** Width of the curved rim, in CSS px. Everything further in is flat. */
-export const RIM = 8;
+export const RIM = 10;
 /** Optical depth of the slab below the rim surface, in CSS px: how far a bent ray travels sideways. */
-const DEPTH = 12;
+const DEPTH = 16;
 /** Steepest tilt considered, so the very edge does not reach total grazing incidence. */
 const MAX_INCIDENT = (84 * Math.PI) / 180;
 
 /** Slope of the squircle rim at depth t (0 at the outer edge, 1 where the flat body begins). */
 function slopeAt(t: number) {
   const u = 1 - t;
-  const inner = 1 - u ** 4;
+  const inner = 1 - u ** 3;
   if (inner <= 1e-6) return Math.tan(MAX_INCIDENT);
-  // dz/dd for z = (1 - u^4)^(1/4), with u = 1 - d / RIM; scaled so the rim rises by DEPTH.
-  const s = ((DEPTH / RIM) * u ** 3) / inner ** 0.75;
+  // dz/dd for z = (1 - u^3)^(1/3), with u = 1 - d / RIM; scaled so the rim rises by DEPTH.
+  const s = ((DEPTH / RIM) * u ** 2) / inner ** (2 / 3);
   return Math.min(s, Math.tan(MAX_INCIDENT));
 }
 
@@ -113,7 +113,8 @@ function build(w: number, h: number): Optics | null {
       }
       map.data[i] = Math.max(0, Math.min(255, Math.round(128 + (mx / span) * 255)));
       map.data[i + 1] = Math.max(0, Math.min(255, Math.round(128 + (my / span) * 255)));
-      map.data[i + 2] = 128;
+      // Blue marks the rim: 1 across it, fading over the last 3px into the frosted body.
+      map.data[i + 2] = p.depth < 0 ? 0 : Math.round(255 * Math.max(0, Math.min(1, (RIM - p.depth) / 3)));
       map.data[i + 3] = 255;
     }
   }
@@ -181,6 +182,8 @@ function refractionSupported() {
   return Array.isArray(brands) && brands.some((b) => b.brand === "Chromium");
 }
 
+const RIM_ALPHA = "0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 1 0 0";
+
 const ONLY = {
   r: "1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0",
   g: "0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0",
@@ -210,8 +213,11 @@ export function LiquidGlass({ className = "", children }: { className?: string; 
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
+    // A zoom change on an ancestor (very wide screens) arrives as a window resize.
+    window.addEventListener("resize", measure);
     return () => {
       observer.disconnect();
+      window.removeEventListener("resize", measure);
       cancelAnimationFrame(frame);
     };
   }, []);
@@ -227,17 +233,27 @@ export function LiquidGlass({ className = "", children }: { className?: string; 
         <svg aria-hidden width="0" height="0" style={{ position: "absolute" }}>
           <filter id={id} x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
             <feImage href={optics.map} x="0" y="0" width={optics.w} height={optics.h} preserveAspectRatio="none" result="map" />
-            {/* A light frost, so labels stay readable over whatever scrolls underneath. */}
-            <feGaussianBlur in="SourceGraphic" stdDeviation="3" edgeMode="duplicate" result="frost" />
+            {/* The flat body: a heavy frost, darkened, so the bar's own labels always win. */}
+            <feGaussianBlur in="SourceGraphic" stdDeviation="12" edgeMode="duplicate" result="frosted" />
+            <feComponentTransfer in="frosted" result="body">
+              <feFuncR type="linear" slope="0.62" intercept="0.02" />
+              <feFuncG type="linear" slope="0.62" intercept="0.02" />
+              <feFuncB type="linear" slope="0.62" intercept="0.025" />
+            </feComponentTransfer>
+            {/* The rim stays nearly sharp, so its bending reads. */}
+            <feGaussianBlur in="SourceGraphic" stdDeviation="0.5" edgeMode="duplicate" result="clear" />
             {/* One refraction per colour channel, each with its own index of refraction. */}
-            <feDisplacementMap in="frost" in2="map" scale={optics.scale.r} xChannelSelector="R" yChannelSelector="G" result="bentR" />
+            <feDisplacementMap in="clear" in2="map" scale={optics.scale.r} xChannelSelector="R" yChannelSelector="G" result="bentR" />
             <feColorMatrix in="bentR" type="matrix" values={ONLY.r} result="red" />
-            <feDisplacementMap in="frost" in2="map" scale={optics.scale.g} xChannelSelector="R" yChannelSelector="G" result="bentG" />
+            <feDisplacementMap in="clear" in2="map" scale={optics.scale.g} xChannelSelector="R" yChannelSelector="G" result="bentG" />
             <feColorMatrix in="bentG" type="matrix" values={ONLY.g} result="green" />
-            <feDisplacementMap in="frost" in2="map" scale={optics.scale.b} xChannelSelector="R" yChannelSelector="G" result="bentB" />
+            <feDisplacementMap in="clear" in2="map" scale={optics.scale.b} xChannelSelector="R" yChannelSelector="G" result="bentB" />
             <feColorMatrix in="bentB" type="matrix" values={ONLY.b} result="blue" />
             <feBlend in="red" in2="green" mode="screen" result="redGreen" />
-            <feBlend in="redGreen" in2="blue" mode="screen" />
+            <feBlend in="redGreen" in2="blue" mode="screen" result="bent" />
+            <feColorMatrix in="map" type="matrix" values={RIM_ALPHA} result="rimMask" />
+            <feComposite in="bent" in2="rimMask" operator="in" result="rim" />
+            <feComposite in="rim" in2="body" operator="over" />
           </filter>
         </svg>
       )}
