@@ -1,0 +1,22 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# dependencies and builds
+node_modules/
+dist/
+build/
+.next/
+.vercel/
+.turbo/
+coverage/
+
+# python
+__pycache__/
+.venv/
+
+# logs and OS files
+*.log
+.DS_Store
+Thumbs.db
