@@ -32,6 +32,7 @@ const CASES = [
   { currency: 'usd', qty: 5 },   // 2.5c
   { currency: 'usd', qty: 125 }, // 62.5c
   { currency: 'usd', qty: 3 },   // 1.5c
+  { currency: 'usd', qty: 3, events: [1, 1, 1] }, // three events of 1 unit: 2c if rounded once per line, 3c if rounded per event
   { currency: 'sgd', qty: 10 },  // 6.5c
   { currency: 'sgd', qty: 1 },   // 0.65c
   { currency: 'gbp', qty: 1 },   // 0.4p
@@ -79,10 +80,13 @@ async function main() {
     const params = { customer: cus.id, items: [{ price: price.id }], description: `Tab smoke rounding probe ${TS}`, metadata: META };
     if (c.currency !== price.currency) params.currency = c.currency;
     const sub = await stripe.subscriptions.create(params);
-    await stripe.billing.meterEvents.create({ event_name: meter.event_name, payload: { stripe_customer_id: cus.id, value: String(c.qty) }, identifier: `tab_smoke_rounding_${TS}_${i}` });
-    return { ...c, cus, sub, sent: performance.now(), line: null };
+    const events = c.events ?? [c.qty];
+    for (let k = 0; k < events.length; k++) {
+      await stripe.billing.meterEvents.create({ event_name: meter.event_name, payload: { stripe_customer_id: cus.id, value: String(events[k]) }, identifier: `tab_smoke_rounding_${TS}_${i}_${k}` });
+    }
+    return { ...c, events, cus, sub, sent: performance.now(), line: null };
   }));
-  out(`${rows.length} customers + subscriptions created, one meter event each; polling previews every 3s`);
+  out(`${rows.length} customers + subscriptions created, meter events sent; polling previews every 3s`);
 
   const deadline = performance.now() + 150000;
   while (performance.now() < deadline && rows.some((r) => !r.line)) {
@@ -103,7 +107,7 @@ async function main() {
     if (!r.line) { out(`FAIL ${r.currency} qty=${r.qty}: usage not visible within 150s`); continue; }
     const match = Object.keys(pred).filter((k) => pred[k] === r.line.amount);
     for (const k of match) tally[k]++;
-    out(`PASS ${r.currency} qty=${r.qty} exact=${(x100 / 100).toFixed(2)} minor units -> line.amount=${r.line.amount} invoice.subtotal=${r.subtotal} (visible after ${r.sec}s) matches: ${match.join(', ') || 'NONE'} | description="${r.line.description}"`);
+    out(`PASS ${r.currency} qty=${r.qty} events=${JSON.stringify(r.events)} exact=${(x100 / 100).toFixed(2)} minor units -> line.amount=${r.line.amount} invoice.subtotal=${r.subtotal} (visible after ${r.sec}s) matches: ${match.join(', ') || 'NONE'} | description="${r.line.description}"`);
   }
   const seen = rows.filter((r) => r.line).length;
   out(`RESULT rules consistent with all ${seen} observed lines: ${Object.keys(tally).filter((k) => tally[k] === seen).join(', ') || 'none'} (tally ${JSON.stringify(tally)})`);

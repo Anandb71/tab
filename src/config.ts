@@ -129,7 +129,10 @@ export function money(units: number, seed: { currency: string; locale: string; u
     currency: seed.currency.toUpperCase(),
     minimumFractionDigits: 2,
     maximumFractionDigits: wholeCents ? 2 : 4,
-  }).format(major);
+  })
+    .format(major)
+    // A Singapore buyer sees "$" for their own dollar; spell it out so it is never read as US dollars.
+    .replace(/^\$/, seed.currency === "sgd" ? "S$" : "$");
   return { units, minor, currency: seed.currency, formatted };
 }
 

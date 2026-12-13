@@ -6,7 +6,8 @@ Types for every response live in [`src/types.ts`](../src/types.ts). The file has
 
 ## Basics
 
-- **Base URL (local):** `http://localhost:8787`. **Deployed:** see the top of `AGENTS.md` (updated as soon as it is live).
+- **Base URL (live):** `https://tab-api.vercel.app` (Redis-backed, real Stripe sandbox, webhook registered). **Local:** `http://localhost:8787`.
+- Try it now: `GET https://tab-api.vercel.app/api/config`. A scripted run of the whole flow is in `scripts/e2e.ts` (`npx tsx scripts/e2e.ts https://tab-api.vercel.app`): it is the shortest working example of every call below.
 - JSON in, JSON out. CORS is open to any origin, so the frontend can live anywhere.
 - No login. An account id is an unguessable Stripe customer id (`cus_...`). Keep it in the URL or local storage.
 - Everything runs in the Stripe sandbox. Only Stripe's test cards work.
@@ -101,6 +102,9 @@ Send the browser to `checkout_url`. The buyer pays with the profile's `test_card
 
 Funding is done once, by whichever arrives first: Stripe's webhook or the redirect. `funding[].via` tells you which. The feed gets a `stripe.webhook` line when the webhook lands, which is the visible proof that the webhook did the work.
 
+### `POST /api/accounts/:account/test-topup`
+Sandbox shortcut for development: funds one pack without going through the Checkout page (`funding[].via = "test"`). Body: `{ "packs": 1 }`. Returns `AccountState`. Use it to build and test the rest of the flow quickly; the real flow is the Checkout one above.
+
 ### `POST /api/accounts/:account/tabs`
 Body: `{ "limit_units": 600, "label": "optional name for the job" }`. Returns `AccountState` (201).
 
@@ -129,7 +133,9 @@ This endpoint is what an approval page on a second device calls. It needs only t
 Returns the `AccountState` that owns this tab. For pages that only know a tab id.
 
 ### `POST /api/tabs/:tab/close`
-Returns `202` with `AccountState`: `tab.state = "closing"` and `tab.check.status = "settling"`. Settlement on Stripe takes a few seconds to about a minute; poll until `tab.check.status` is `"settled"` (the tab then moves to `history`, and `tab` becomes `null`). The check carries the Stripe invoice id and its hosted URL.
+Returns `202` with `AccountState`: `tab.state = "closing"` and `tab.check.status = "settling"`. The unused part of the limit is released at once (`balance.held` drops to zero in this same response).
+
+Settlement on Stripe takes **about a minute** (measured: 70 seconds). That is Stripe adding up the meter events, not Tab; `tab.check.stripe_units_seen` counts up while it happens. Keep polling: when it is done, `tab` becomes `null` and the closed tab is `history[0]`, with `check.status = "settled"`, the Stripe invoice id, its hosted URL and PDF, `credits_applied` and `amount_due`. Polling is what moves settlement forward on the server, so do keep polling while a tab is `closing`.
 
 Errors: `409 work_in_progress` (a round is still running).
 
